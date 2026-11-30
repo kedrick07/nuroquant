@@ -1,8 +1,16 @@
 # SESSIONS
 
-Last updated: 2026-11-26
+Last updated: 2026-11-30
 
 Newest first. Each entry: what was done, findings, pending items.
+
+## 2026-11-30 - XGBoost F0/F1 core runs
+
+- Ran XGBoost F0 and F1 core on all 28 splits under the pre-registered protocol (commit 36de277, clean tree). Verified from MLflow: 28 FINISHED children each, no bad artifacts, splits hash and seeds match the pins. N = 4.
+- Mean split weekly IC: F0 +0.00455 (parent 1189c981849d4e3d9afaccfb7c41dd69), F1 -0.00397 (parent dd5d972181c0482b99a5f329229fbd4b). Descriptive only; H1 is judged in Phase 4.
+- Selected configs hit the grid edge: 300 trees in 27 of 28 splits for F0 and 22 of 28 for F1. Logged as a limitation; grid unchanged.
+- MLflow store backed up (mlflow.db sha256 566691e3fea8; mlruns archive 635 entries).
+- Next: wire the fold-wise macro transformer into the inner folds for XGBoost F2, then Random Forest F0/F1.
 
 ## 2026-11-26 - XGBoost design and docs refresh
 
@@ -30,9 +38,9 @@ Newest first. Each entry: what was done, findings, pending items.
 - Next: implement and test inner four-fold purged tuning within each outer training set before running tuned Ridge across all 28 splits.
 
 ## Active state (2026-11-26)
-- Phase 3 is in progress. 3.0 to 3.3 are done. 3.4: Ridge F0 and F1 core runs are done and verified from MLflow (parents 8054a55e618243589403b90f947af2ae and 34814df7be4449919f7043cfaae61043; N = 2). XGBoost F0/F1/F2 is next, then Random Forest F0/F1.
+- Phase 3 is in progress. 3.0 to 3.3 are done. 3.4: Ridge F0 and F1 core runs are done and verified from MLflow (parents 8054a55e618243589403b90f947af2ae and 34814df7be4449919f7043cfaae61043). XGBoost F0 and F1 core runs are done and verified (parents 1189c981849d4e3d9afaccfb7c41dd69 and dd5d972181c0482b99a5f329229fbd4b; N = 4). XGBoost F2 (needs the fold-wise macro transformer inside each inner fold) and Random Forest F0/F1 are next.
 - Latest code on dev: 9fd7e04 (models/run_ridge.py), c69a46b (Ridge alpha selection in models/tuning.py), 40e3b3f (inner purged splitter), 467c693 (weekly IC schedule and runner). Docs: b31dbaa, d7eb152. main is at 97729b7 (PR #1). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
-- Tests: 51 pass (python -m pytest -q), 1 MLflow/SQLAlchemy deprecation warning. data/ and the MLflow store (mlflow.db sha256 a09ae9b7e228, backed up 2026-11-21 in ~/nuroquant_backups) are backed up outside git.
+- Tests: 51 pass (python -m pytest -q), 1 MLflow/SQLAlchemy deprecation warning. data/ and the MLflow store (mlflow.db sha256 566691e3fea8, backed up 2026-11-30 in ~/nuroquant_backups) are backed up outside git.
 - Fixed references: seeds (42, 43, 44) in models/tracking.py; splits hash b53636f3906a; weekly IC schedule = every 5th trading day anchored at 2019-03-29 (239 dates, last 2023-12-19); Ridge grid 1 to 100000; XGBoost grid pre-registered 2026-11-26.
 - Primary sentiment scorer: ProsusAI/finbert (validation macro F1 0.516). Robustness variant: yiyanghkust/finbert-tone, all articles scored.
 - Environment: Fedora, Python 3.14.8, mlflow 3.17.1, xgboost 3.4.1.

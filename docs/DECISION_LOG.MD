@@ -171,3 +171,21 @@ inner training fold, never on validation or test dates.
 
 No change to this protocol after viewing XGBoost results; any change is
 logged as a new trial first.
+
+### 2026-11-30 — XGBoost F0 and F1 core results
+
+Run under the 2026-11-26 protocol with no changes (code commit 36de277,
+clean tree, seeds 42, 43, 44, splits hash b53636f3906a). Both runs have
+28 FINISHED children; artifacts and weekly coverage checks passed.
+
+F0: parent 1189c981849d4e3d9afaccfb7c41dd69, mean split weekly IC +0.00455.
+F1: parent dd5d972181c0482b99a5f329229fbd4b, mean split weekly IC -0.00397.
+These are descriptive; paired tests and H1 are decided in Phase 4.
+
+Limitation: the selected configs sit at the edge of the pre-registered
+grid. F0 chose 300 trees in 27 of 28 splits and F1 in 22 of 28, so the
+best setting may lie beyond the grid. The grid was not widened; any
+widening would be a new logged trial.
+
+N = 4 after these runs (ridge F0/F1, xgboost F0/F1). MLflow store backed
+up 2026-11-30 (mlflow.db sha256 566691e3fea8; mlruns archive checked).
