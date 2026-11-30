@@ -15,8 +15,9 @@ from models.runner import (
     tier_features, weekly_eval_dates,
 )
 from models.tracking import child_run, parent_run, setup
+from models.transform import FoldMacroTransformer, load_macro, load_recipe
 from models.tuning import (
-    XGB_FIXED, XGB_GRID, XGB_SEEDS, select_xgb_config, xgb_model,
+    XGB_FIXED, XGB_GRID, XGB_SEEDS, add_macro, select_xgb_config, xgb_model,
 )
 
 
@@ -25,17 +26,21 @@ def config_name(c):
 
 
 def run_xgb(tier, family="core", variant="main", splits=None):
+    recipe = factory = None
     if tier == "F2":
-        raise NotImplementedError(
-            "F2 needs the fold-wise macro transformer inside each inner fold"
-        )
+        recipe = load_recipe()
+        macro = load_macro(recipe)
+
+        def factory():
+            return FoldMacroTransformer(macro, recipe)
+
     panel = load_panel()
     mr = panel[panel["model_row"]]
     calendar, model_pos = load_calendar()
     groups = make_groups(model_pos)
     combos = make_combos()
     weekly = weekly_eval_dates(calendar, model_pos)
-    features = tier_features(tier)
+    features = tier_features(tier, recipe)
     splits = list(range(len(combos))) if splits is None else list(splits)
 
     setup()
@@ -60,10 +65,14 @@ def run_xgb(tier, family="core", variant="main", splits=None):
                 model_pos, groups, combo, len(calendar)
             )
             train, test = split_frames(panel, calendar, train_pos, test_pos)
+            if factory is not None:
+                tf = factory().fit(calendar[train_pos])
+                train, test = add_macro(train, tf), add_macro(test, tf)
 
             with child_run(s, combo, n_train=len(train), n_test=len(test)):
                 config, inner = select_xgb_config(
-                    mr, calendar, train_pos, features, weekly
+                    mr, calendar, train_pos, features, weekly,
+                    macro_factory=factory,
                 )
                 seed_preds = []
                 for seed in XGB_SEEDS:
