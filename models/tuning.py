@@ -137,3 +137,49 @@ def select_xgb_config(mr, calendar, outer_train_pos, features,
     tied = mean_ic.index[mean_ic >= mean_ic.max() - 1e-12]
     best = min(tied, key=lambda i: xgb_complexity(grid[i]))
     return grid[best], mean_ic
+
+def add_macro(frame, tf):
+    """Append the z_ and ix_ columns from a fitted FoldMacroTransformer."""
+    m = tf.transform(frame)
+    cols = [c for c in m.columns if c not in ("date", "ticker")]
+    out = frame.copy()
+    out[cols] = m[cols].to_numpy()
+    return out
+
+
+def select_xgb_config(mr, calendar, outer_train_pos, features,
+                      weekly_dates, grid=XGB_GRID, seeds=XGB_SEEDS,
+                      macro_factory=None):
+    """Pick the config with the best mean weekly rank IC over inner folds and seeds.
+
+    macro_factory (F2 only): callable returning a fresh FoldMacroTransformer,
+    fit on each inner training fold's dates.
+    """
+    folds = inner_splits(outer_train_pos, len(calendar))
+    weekly_dates = pd.DatetimeIndex(weekly_dates)
+    rows = []
+
+    for k, (tr_pos, va_pos) in enumerate(folds):
+        tr = mr[mr["date"].isin(calendar[tr_pos])]
+        va = mr[
+            mr["date"].isin(calendar[va_pos])
+            & mr["date"].isin(weekly_dates)
+        ]
+        if macro_factory is not None:
+            tf = macro_factory().fit(calendar[tr_pos])
+            tr, va = add_macro(tr, tf), add_macro(va, tf)
+        for i, config in enumerate(grid):
+            for seed in seeds:
+                model = xgb_model(config, seed)
+                model.fit(tr[features], tr[TARGET])
+                scored = va[["date", RET]].copy()
+                scored["pred"] = model.predict(va[features])
+                rows.append({
+                    "fold": k, "config": i, "seed": seed,
+                    "ic": rank_ic_by_date(scored).mean(),
+                })
+
+    mean_ic = pd.DataFrame(rows).groupby("config")["ic"].mean()
+    tied = mean_ic.index[mean_ic >= mean_ic.max() - 1e-12]
+    best = min(tied, key=lambda i: xgb_complexity(grid[i]))
+    return grid[best], mean_ic

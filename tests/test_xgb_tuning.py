@@ -1,6 +1,8 @@
 import numpy as np
 import pandas as pd
 import pytest
+from models.transform import FoldMacroTransformer
+from models.tuning import add_macro, inner_splits
 
 from models.tuning import (
     RET, TARGET, XGB_GRID, XGB_SEEDS, select_xgb_config, xgb_complexity,
@@ -13,7 +15,67 @@ SMALL_GRID = [
 ]
 OUTER = np.arange(50, 450)
 
+RECIPE = {"macro_feats": ["m1", "m2"], "interactions": [["m1", "x2"]]}
+F2_FEATURES = FEATURES + ["z_m1", "z_m2", "ix_m1__x2"]
 
+
+@pytest.fixture(scope="module")
+def macro(synth):
+    _, calendar = synth
+    rng = np.random.default_rng(1)
+    return pd.DataFrame(
+        rng.normal(size=(len(calendar), 2)),
+        index=pd.Index(calendar, name="date"), columns=["m1", "m2"],
+    )
+
+
+def run_f2(df, calendar, macro, cls=FoldMacroTransformer):
+    return select_xgb_config(
+        df, calendar, OUTER, F2_FEATURES, calendar[::5],
+        grid=SMALL_GRID, seeds=(42,),
+        macro_factory=lambda: cls(macro, RECIPE),
+    )
+
+
+def test_add_macro_aligns_rows(synth, macro):
+    df, calendar = synth
+    frame = df.sample(300, random_state=0)
+    tf = FoldMacroTransformer(macro, RECIPE).fit(calendar[OUTER])
+    out = add_macro(frame, tf)
+    assert out.index.equals(frame.index)
+    z = tf.transform_macro()["m1"].reindex(frame["date"]).to_numpy()
+    np.testing.assert_allclose(out["z_m1"].to_numpy(), z)
+    np.testing.assert_allclose(
+        out["ix_m1__x2"].to_numpy(), z * frame["x2"].to_numpy()
+    )
+
+
+def test_f2_ignores_macro_outside_outer_train(synth, macro):
+    df, calendar = synth
+    config, ic_a = run_f2(df, calendar, macro)
+    assert config in SMALL_GRID
+    macro2 = macro.copy()
+    macro2.loc[~macro2.index.isin(calendar[OUTER])] = 1e6
+    _, ic_b = run_f2(df, calendar, macro2)
+    pd.testing.assert_series_equal(ic_a, ic_b)
+
+
+def test_f2_scaler_fit_on_inner_training_dates_only(synth, macro):
+    df, calendar = synth
+    fits = []
+
+    class Recorder(FoldMacroTransformer):
+        def fit(self, train_dates):
+            fits.append(pd.DatetimeIndex(train_dates))
+            return super().fit(train_dates)
+
+    run_f2(df, calendar, macro, cls=Recorder)
+    folds = list(inner_splits(OUTER, len(calendar)))
+    assert len(fits) == len(folds)
+    for got, (tr_pos, va_pos) in zip(fits, folds):
+        assert set(got) == set(calendar[tr_pos])
+        assert not set(got) & set(calendar[va_pos])
+        
 @pytest.fixture(scope="module")
 def synth():
     rng = np.random.default_rng(0)
