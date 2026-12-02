@@ -1,12 +1,17 @@
 # models/runner.py
+import argparse
+import pickle
 import tempfile
-import mlflow
-from sklearn.linear_model import Ridge
-from models.tracking import setup, parent_run, child_run
 from pathlib import Path
+
+import mlflow
 import numpy as np
 import pandas as pd
-from models.cpcv import load_calendar, make_groups, make_combos, split_positions
+
+from models.cpcv import load_calendar, make_combos, make_groups, split_positions
+from models.tracking import (
+    FAMILY_COUNTS, child_run, parent_run, setup, splits_sha256,
+)
 
 PANEL_PATH = Path("data/features/panel_phase2.parquet")
 
@@ -24,6 +29,8 @@ def tier_features(tier, recipe=None):
     if tier == "F1":
         return f1
     if tier == "F2":
+        if recipe is None:
+            raise ValueError("recipe is required for tier 'F2'")
         z = [f"z_{c}" for c in recipe["macro_feats"]]
         ix = [f"ix_{m}__{s}" for m, s in recipe["interactions"]]
         return f1 + z + ix
@@ -35,96 +42,22 @@ def load_panel(path=PANEL_PATH):
     panel["date"] = pd.to_datetime(panel["date"])
     return panel.sort_values(["date", "ticker"]).reset_index(drop=True)
 
+
 def split_frames(panel, calendar, train_pos, test_pos):
-    """Model rows for the training and test dates of one CPCV split"""
+    """Model rows for the training and test dates of one CPCV split."""
     mr = panel[panel["model_row"]]
     tr = mr[mr["date"].isin(calendar[train_pos])]
     te = mr[mr["date"].isin(calendar[test_pos])]
     return tr, te
 
+
 def rank_ic_by_date(df, pred="pred", y=RET):
-    """Spearmen correlation between rpedictions and realised return, per date"""
-    out ={}
+    """Spearman correlation between predictions and realised return, per date."""
+    out = {}
     for d, g in df.groupby("date"):
         out[d] = g[pred].rank().corr(g[y].rank())
     return pd.Series(out, name="rank_ic")
 
-def ridge_smoke_test():
-    panel = load_panel()
-    calendar, model_pos = load_calendar()
-    groups = make_groups(model_pos)
-    combos = make_combos()
-
-    combo = (3, 4)
-    split_idx = combos.index(combo)
-    train_pos, test_pos = split_positions(
-        model_pos, groups, combo, len(calendar)
-    )
-    train, test = split_frames(panel, calendar, train_pos, test_pos)
-
-    setup()
-
-    for tier in ("F0", "F1"):
-        features = tier_features(tier)
-
-        with parent_run(
-            model="ridge",
-            tier=tier,
-            variant="smoke_alpha1",
-            family="smoke",
-            seeds=(),
-        ) as parent:
-            mlflow.log_params({
-                "alpha": 1.0,
-                "solver": "svd",
-                "target": TARGET,
-                "n_features": len(features),
-                "evaluation": "daily_diagnostic_only",
-            })
-            mlflow.log_dict({"features": features}, "features.json")
-
-            with child_run(
-                split_idx,
-                combo,
-                n_train=len(train),
-                n_test=len(test),
-            ):
-                model = Ridge(alpha=1.0, solver="svd")
-                model.fit(train[features], train[TARGET])
-
-                predictions = test[
-                    ["date", "ticker", TARGET, RET]
-                ].copy()
-                predictions["pred"] = model.predict(test[features])
-                predictions["split_idx"] = split_idx
-
-                assert len(predictions) == len(test)
-                assert np.isfinite(predictions["pred"]).all()
-                assert not predictions.duplicated(
-                    ["date", "ticker"]
-                ).any()
-
-                daily_ic = rank_ic_by_date(predictions)
-                assert np.isfinite(daily_ic.to_numpy()).all()
-
-                mlflow.log_metrics({
-                    "diagnostic_daily_mean_ic": float(daily_ic.mean()),
-                    "prediction_std": float(predictions["pred"].std()),
-                })
-
-                with tempfile.TemporaryDirectory() as tmp:
-                    path = Path(tmp) / "predictions.parquet"
-                    predictions.to_parquet(path, index=False)
-                    mlflow.log_artifact(str(path), artifact_path="predictions")
-
-                print(
-                    f"{tier}: train={len(train)}, test={len(test)}, "
-                    f"features={len(features)}, "
-                    f"finite predictions=True, "
-                    f"daily diagnostic IC={daily_ic.mean():.4f}"
-                )
-
-            print("parent run:", parent.info.run_id)
 
 def weekly_eval_dates(calendar, model_pos):
     """Global 5-trading-day schedule, anchored at the first model date."""
@@ -144,37 +77,146 @@ def weekly_eval_dates(calendar, model_pos):
 
     return calendar[positions[::5]]
 
-if __name__ == "__main__":
-    from models.transform import load_recipe
 
-    recipe = load_recipe()
-    panel = load_panel()
+def _validate_splits(splits, n_combos, family):
+    if family not in FAMILY_COUNTS:
+        raise ValueError(f"unknown trial_family {family!r}; use {list(FAMILY_COUNTS)}")
+    indices = list(range(n_combos)) if splits is None else list(splits)
+    if not indices:
+        raise ValueError("splits must be non-empty")
+    if len(set(indices)) != len(indices) or any(s < 0 or s >= n_combos for s in indices):
+        raise ValueError(f"splits must contain unique indices in 0..{n_combos - 1}")
+    if FAMILY_COUNTS[family] and sorted(indices) != list(range(n_combos)):
+        raise ValueError(
+            f"family={family!r} counts toward N and must run all {n_combos} splits, "
+            f"got {len(indices)}"
+        )
+    return indices
+
+
+def run_cpcv_experiment(
+    *,
+    model_name,
+    tier,
+    allowed_tiers,
+    family,
+    variant,
+    splits,
+    seeds,
+    parent_params,
+    fit_predict_split,
+    recipe=None,
+    panel_path=PANEL_PATH,
+    tracking_kwargs=None,
+):
+    """Shared CPCV outer-loop runner with validation and MLflow logging."""
+    if tier not in allowed_tiers:
+        raise ValueError(f"{model_name} supports tiers {sorted(allowed_tiers)}, got {tier!r}")
+
+    panel = load_panel(panel_path)
     mr = panel[panel["model_row"]]
-    f1 = tier_features("F1")
-
-    print("panel shape      :", panel.shape)
-    print("model rows       :", len(mr))
-    print("n features F0/F1/F2:", len(tier_features("F0")), len(f1),
-          len(tier_features("F2", recipe)))
-    print("NaN in F1 (model rows):", int(mr[f1].isna().sum().sum()))
-    print("NaN in targets        :", int(mr[[TARGET, RET]].isna().sum().sum()))
-    print("max |value| per feature:")
-    print(mr[f1].abs().max().round(3).to_string())
-    
-    calendar, model_pos = load_calendar()
+    calendar, model_pos = load_calendar(panel_path)
     groups = make_groups(model_pos)
-    train_pos, test_pos = split_positions(model_pos, groups, (3, 4), len(calendar))
-    tr, te = split_frames(panel, calendar, train_pos, test_pos)
-    print("\nsplit (3, 4): train rows", len(tr), "| test rows", len(te))
-    print("train max date < test min date? ", tr["date"].max() < te["date"].min(),
-          "(False expected: group 4 sits mid-sample)")
-    print("date overlap:", len(set(tr["date"]) & set(te["date"])))
+    combos = make_combos()
+    weekly = weekly_eval_dates(calendar, model_pos)
+    features = tier_features(tier, recipe)
+    split_indices = _validate_splits(splits, len(combos), family)
+    n_stocks = int(mr.groupby("date")["ticker"].nunique().iloc[0])
+    splits_hash = splits_sha256(model_pos, groups, combos, len(calendar))
 
-    te = te.copy()
-    rng = np.random.default_rng(0)
-    te["pred"] = te[RET]
-    print("IC, perfect pred :", round(rank_ic_by_date(te).mean(), 4))
-    te["pred"] = -te[RET]
-    print("IC, reversed pred:", round(rank_ic_by_date(te).mean(), 4))
-    te["pred"] = rng.normal(size=len(te))
-    print("IC, random pred  :", round(rank_ic_by_date(te).mean(), 4))
+    setup(**(tracking_kwargs or {}))
+    split_ics = []
+    with parent_run(model_name, tier, variant, family,
+                    splits_hash=splits_hash, seeds=seeds) as parent:
+        mlflow.log_params({
+            **parent_params,
+            "target": TARGET,
+            "n_features": len(features),
+            "n_splits": len(split_indices),
+        })
+        mlflow.log_dict({"features": features}, "features.json")
+
+        for s in split_indices:
+            combo = combos[s]
+            train_pos, test_pos = split_positions(
+                model_pos, groups, combo, len(calendar)
+            )
+            train, test = split_frames(panel, calendar, train_pos, test_pos)
+
+            with child_run(s, combo, n_train=len(train), n_test=len(test)):
+                fitted = fit_predict_split(
+                    s, combo, train_pos, test_pos, train, test, mr, calendar, features, weekly
+                )
+                if len(fitted) == 5:
+                    pred_vals, child_params, child_metrics, inner_ic, summary = fitted
+                    fitted_model = None
+                elif len(fitted) == 6:
+                    (pred_vals, child_params, child_metrics, inner_ic,
+                     summary, fitted_model) = fitted
+                else:
+                    raise RuntimeError(
+                        "fit_predict_split must return 5 or 6 values"
+                    )
+
+                preds = test[["date", "ticker", TARGET, RET]].copy()
+                preds["pred"] = pred_vals
+                preds["split_idx"] = s
+                if len(preds) != len(test):
+                    raise RuntimeError(
+                        f"split {s} produced {len(preds)} predictions for {len(test)} test rows"
+                    )
+                if not np.isfinite(preds["pred"].to_numpy()).all():
+                    raise RuntimeError(f"split {s} produced non-finite predictions")
+                if preds.duplicated(["date", "ticker"]).any():
+                    raise RuntimeError(
+                        f"split {s} produced duplicate date/ticker prediction rows"
+                    )
+
+                wk = preds[preds["date"].isin(weekly)]
+                counts = wk.groupby("date").size()
+                if not counts.reindex(weekly, fill_value=0).eq(n_stocks).all():
+                    raise RuntimeError(
+                        f"split {s} is missing ticker rows on one or more weekly dates"
+                    )
+                ic = rank_ic_by_date(wk)
+                if ic.empty or not np.isfinite(ic.to_numpy()).all():
+                    raise RuntimeError(f"split {s} produced undefined weekly rank IC")
+                split_ics.append(float(ic.mean()))
+
+                if child_params:
+                    mlflow.log_params(child_params)
+                mlflow.log_metrics({
+                    "mean_weekly_ic": float(ic.mean()),
+                    "n_weekly_dates": int(len(ic)),
+                    **child_metrics,
+                })
+                mlflow.log_dict(inner_ic, "inner_ic.json")
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "predictions.parquet"
+                    preds.to_parquet(path, index=False)
+                    mlflow.log_artifact(str(path), artifact_path="predictions")
+                    if fitted_model is not None:
+                        model_path = Path(tmp) / "model.pkl"
+                        with model_path.open("wb") as f:
+                            pickle.dump(fitted_model, f)
+                        mlflow.log_artifact(str(model_path), artifact_path="model")
+
+            print(
+                f"{tier} split {s:02d} {combo}: {summary}, "
+                f"weekly dates={len(ic)}, weekly IC={ic.mean():+.4f}"
+            )
+
+        mlflow.log_metric("mean_split_weekly_ic", float(np.mean(split_ics)))
+    return parent.info.run_id
+
+
+def parse_runner_args(description, argv=None):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("tier", help="Feature tier (e.g. F0, F1, F2)")
+    parser.add_argument("family", help="Trial family (core, robustness, tuning, cost_grid, smoke)")
+    parser.add_argument("variant", help="Trial variant label (e.g. main, dry)")
+    parser.add_argument("splits", nargs="?", default=None,
+                        help="Optional comma-separated split indices for non-core runs")
+    args = parser.parse_args(argv)
+    subset = [int(x) for x in args.splits.split(",")] if args.splits else None
+    return args.tier, args.family, args.variant, subset

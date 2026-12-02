@@ -3,7 +3,10 @@ import numpy as np, pandas as pd, torch, transformers
 from huggingface_hub import HfApi
 from sklearn.metrics import f1_score
 from transformers import BertForSequenceClassification, BertTokenizerFast
-from config import *
+try:
+    from .config import *
+except ImportError:
+    from config import *
 try:
     from dotenv import load_dotenv; load_dotenv()
 except ImportError:

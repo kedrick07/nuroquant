@@ -1,0 +1,9 @@
+numpy
+pandas
+pyarrow
+scikit-learn
+scipy
+xgboost
+mlflow
+python-dotenv
+pytest

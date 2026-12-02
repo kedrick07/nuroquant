@@ -1,5 +1,8 @@
 import numpy as np, pandas as pd
-from config import *
+try:
+    from .config import *
+except ImportError:
+    from config import *
 
 F0 = ["ret_1", "ret_5", "ret_10", "ret_20", "ret_60", "sma20_ratio", "sma50_ratio",
       "macd_norm", "rsi14", "vol20", "logvol_ratio", "beta60"]

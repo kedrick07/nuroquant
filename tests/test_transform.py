@@ -90,3 +90,21 @@ def test_zero_std_guard(macro):
     z = FoldMacroTransformer(macro, RECIPE).fit(TRAIN).transform_macro()
     assert np.isfinite(z.to_numpy()).all()
     assert (z["slope"] == 0).all()
+
+
+def test_unfitted_transformer_raises(macro):
+    tf = FoldMacroTransformer(macro, RECIPE)
+    with pytest.raises(RuntimeError, match="fit"):
+        tf.transform_macro()
+
+
+def test_duplicate_macro_dates_raise(macro):
+    dup = pd.concat([macro.iloc[:1], macro])
+    with pytest.raises(ValueError, match="unique"):
+        FoldMacroTransformer(dup, RECIPE)
+
+
+def test_missing_macro_date_in_panel_raises(macro, panel):
+    tf = FoldMacroTransformer(macro.iloc[1:], RECIPE).fit(TRAIN[1:])
+    with pytest.raises(ValueError, match="missing"):
+        tf.transform(panel)

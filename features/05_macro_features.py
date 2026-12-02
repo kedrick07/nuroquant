@@ -1,6 +1,9 @@
 import json
 import numpy as np, pandas as pd
-from config import *
+try:
+    from .config import *
+except ImportError:
+    from config import *
 
 MACRO_FEATS = ["d_vix_5", "d_dgs10_5", "slope", "d_slope_5", "d_baa10y_20",
                "wti_chg_20", "usd_ret_20", "d_cpi_21", "d_unrate_21", "d_fedfunds_21"]

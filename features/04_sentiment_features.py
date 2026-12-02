@@ -1,5 +1,8 @@
 import numpy as np, pandas as pd
-from config import *
+try:
+    from .config import *
+except ImportError:
+    from config import *
 
 RANK_ALL = ["sent_ewm5", "sent_mom", "abn_count", "days_since_news"]
 SENT_FEATS = ["sent_mean", "sent_ewm5", "sent_mom", "abn_count", "days_since_news", "has_news"]

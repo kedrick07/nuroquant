@@ -16,8 +16,9 @@ def load_calendar(path=PANEL_PATH):
     panel = pd.read_parquet(path, columns=["date", "model_row"])
     panel["date"] = pd.to_datetime(panel["date"])
 
-    # model_row repeats for all 30 tickers on a date, so it must agree within a date
-    assert panel.groupby("date")["model_row"].nunique().max() == 1
+    consistency = panel.groupby("date")["model_row"].nunique()
+    if consistency.max() != 1:
+        raise ValueError("model_row must have the same value for every ticker on a date")
 
     per_date = panel.groupby("date")["model_row"].any().sort_index()
     calendar = pd.DatetimeIndex(per_date.index)

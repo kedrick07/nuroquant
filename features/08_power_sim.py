@@ -1,5 +1,8 @@
 import numpy as np, pandas as pd
-from config import RESULTS
+try:
+    from .config import RESULTS
+except ImportError:
+    from config import RESULTS
 
 T, N, S, B, L = 239, 30, 300, 500, 4
 sd = 1 / np.sqrt(N - 1)

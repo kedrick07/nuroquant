@@ -24,17 +24,20 @@ cd nuroquant
 git checkout dev
 python -m venv .venv
 source .venv/bin/activate
-pip install torch transformers huggingface_hub pyarrow pandas numpy scikit-learn scipy xgboost mlflow python-dotenv
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip check
 ```
-- Install the CUDA build of torch that matches your driver (pytorch.org).
-- There is no requirements.txt yet (see BACKLOG.md). Versions in use are in ../results/phase2_snapshot.json (Python 3.14.8; the original Python 3.12.9 snapshot is ../results/phase2_snapshot_2026-10-15.json).
+- Install a CUDA build of PyTorch only after selecting it for the machine's GPU and driver.
+- `requirements.txt` is a pinned environment snapshot; use it for reproducibility, not as a portable dependency declaration.
+- Package versions and data checksums are recorded in ../results/phase2_snapshot.json. Keep the original snapshot for the earlier Python 3.12.9 environment.
 - Set HUGGINGFACE_TOKEN in your shell or in a git-ignored .env file. Never commit it.
 - data/ is git-ignored. Restore it from your backup or rebuild it with the fetch_and_validate scripts (re-run order for a new ticker list: 7, 9, 10, 11, 12, 13, 14, 16).
 
 ## Run
 Phase 1 QA (expect 31/31):
 ```
-python fetch_and_validate/16_phase1_qa.py
+python -m fetch_and_validate.16_phase1_qa
 ```
 Phase 2, from the repo root, in order:
 ```
@@ -46,7 +49,7 @@ python features/03_f0_technical.py
 python features/04_sentiment_features.py
 python features/05_macro_features.py
 python features/06_targets_panel.py
-python features/07_phase2_qa.py           # expect 24/24
+python -m features.07_phase2_qa             # expect 24/24
 python features/08_power_sim.py
 python features/09_label_headlines.py     # interactive hand labeling, resumable
 python features/10_finbert_f1_ci.py       # macro F1 with bootstrap CI

@@ -1,5 +1,8 @@
 import hashlib, json, platform, importlib.metadata as md
-from config import *
+try:
+    from .config import *
+except ImportError:
+    from config import *
 
 def sha(p):
     h = hashlib.sha256()

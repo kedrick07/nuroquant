@@ -1,5 +1,8 @@
 import pandas as pd, numpy as np
-from config import *
+try:
+    from .config import *
+except ImportError:
+    from config import *
 
 n = pd.read_parquet(NEWS, columns=["news_id", "feature_date", "ticker", "source", "text"])
 n["year"] = pd.to_datetime(n["feature_date"]).dt.year

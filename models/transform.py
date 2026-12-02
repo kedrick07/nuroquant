@@ -20,16 +20,28 @@ def load_macro(recipe, path=MACRO_PATH):
     macro = pd.read_parquet(path)
     macro["date"] = pd.to_datetime(macro["date"])
     macro = macro.set_index("date").sort_index()
-    return macro[recipe["macro_feats"]]
+    if not macro.index.is_unique:
+        raise ValueError("Macro table has duplicate dates")
+    cols = recipe["macro_feats"]
+    if macro[cols].isna().any().any():
+        raise ValueError("Macro table contains NaN values")
+    return macro[cols]
+
 
 class FoldMacroTransformer:
     def __init__(self, macro, recipe, clip=5.0):
+        if not macro.index.is_unique:
+            raise ValueError("Macro index must have unique dates")
         self.macro = macro                      # date-indexed raw macro (1217 x 10)
         self.recipe = recipe
         self.cols = list(recipe["macro_feats"])
         self.clip = clip
         self.mean_ = None
         self.std_ = None
+
+    def _require_fitted(self):
+        if self.mean_ is None or self.std_ is None:
+            raise RuntimeError("FoldMacroTransformer must be fit() before transform")
 
     def fit(self, train_dates):
         """Fit mean/std on the training dates only (ddof=0, like StandardScaler)."""
@@ -39,12 +51,13 @@ class FoldMacroTransformer:
         return self
 
     def unclipped_z(self):
+        self._require_fitted()
         return (self.macro[self.cols] - self.mean_) / self.std_
 
     def transform_macro(self):
         """Scaled macro for ALL dates, clipped at +/- clip."""
         return self.unclipped_z().clip(-self.clip, self.clip)
-    
+
     def transform(self, panel):
         """panel needs: date, ticker, and the stock-side columns (beta60, vol20).
         Returns date, ticker, 10 z_<macro> columns and 8 ix_<macro>__<stock> columns."""
@@ -52,6 +65,8 @@ class FoldMacroTransformer:
         z.columns = [f"z_{c}" for c in z.columns]
         out = panel[["date", "ticker"]].merge(
             z, left_on="date", right_index=True, how="left")
+        if out[z.columns].isna().any().any():
+            raise ValueError("Panel contains dates missing from macro table")
         for m, s in self.recipe["interactions"]:
             out[f"ix_{m}__{s}"] = out[f"z_{m}"].to_numpy() * panel[s].to_numpy()
         return out

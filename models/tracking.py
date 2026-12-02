@@ -99,12 +99,16 @@ def child_run(split_idx, combo, n_train=None, n_test=None):
         yield run
 
 
-def count_trials(experiment=EXPERIMENT):
+def count_trials(experiment=EXPERIMENT, finished_only=True):
     """N for the deflated Sharpe: distinct trial_ids whose runs count toward N."""
     exp = mlflow.get_experiment_by_name(experiment)
+    if exp is None:
+        return 0
     runs = mlflow.search_runs(
         experiment_ids=[exp.experiment_id],
         filter_string="tags.counts_toward_N = 'true'", output_format="list")
+    if finished_only:
+        runs = [r for r in runs if r.info.status == "FINISHED"]
     return len({r.data.tags["trial_id"] for r in runs})
 
 

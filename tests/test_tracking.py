@@ -59,6 +59,18 @@ def test_count_trials_uses_distinct_trial_ids(tracking):
     run_one("ridge", "F0", "base", "robustness")
     run_one("xgb", "F1", "tune", "tuning")
     assert count_trials("t") == 2
+
+
+def test_count_trials_missing_experiment_and_unfinished(tmp_path):
+    setup(db_path=tmp_path / "empty.db", artifact_dir=tmp_path / "art", experiment="empty_exp")
+    assert count_trials("nonexistent_exp") == 0
+    try:
+        with parent_run("xgb", "F0", "broken", "core", splits_hash="abc"):
+            raise RuntimeError("boom")
+    except RuntimeError:
+        pass
+    assert count_trials("empty_exp") == 0
+    assert count_trials("empty_exp", finished_only=False) == 1
     
 def test_seeds_are_fixed():
     assert SEEDS == (42, 43, 44)

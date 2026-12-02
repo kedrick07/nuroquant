@@ -2,7 +2,10 @@ import os, json, time
 import numpy as np, pandas as pd, torch, transformers
 from huggingface_hub import HfApi
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
-from config import *
+try:
+    from .config import *
+except ImportError:
+    from config import *
 
 try:
     from dotenv import load_dotenv; load_dotenv()
