@@ -172,11 +172,12 @@ def run_cpcv_experiment(
                         f"split {s} produced duplicate date/ticker prediction rows"
                     )
 
-                wk = preds[preds["date"].isin(weekly)]
+                expected = weekly[weekly.isin(calendar[test_pos])]
+                wk = preds[preds["date"].isin(expected)]
                 counts = wk.groupby("date").size()
-                if not counts.reindex(weekly, fill_value=0).eq(n_stocks).all():
+                if not counts.reindex(expected, fill_value=0).eq(n_stocks).all():
                     raise RuntimeError(
-                        f"split {s} is missing ticker rows on one or more weekly dates"
+                        f"split {s}: every weekly test date must have {n_stocks} tickers"
                     )
                 ic = rank_ic_by_date(wk)
                 if ic.empty or not np.isfinite(ic.to_numpy()).all():
