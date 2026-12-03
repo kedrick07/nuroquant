@@ -1,6 +1,6 @@
 # SESSIONS
 
-Last updated: 2026-11-30
+Last updated: 2026-12-03
 
 Newest first. Each entry: what was done, findings, pending items.
 
@@ -37,10 +37,10 @@ Newest first. Each entry: what was done, findings, pending items.
 - Tests: 11 new metric/schedule tests; full suite 36 passed, 1 MLflow/SQLAlchemy deprecation warning.
 - Next: implement and test inner four-fold purged tuning within each outer training set before running tuned Ridge across all 28 splits.
 
-## Active state (2026-11-26)
-- Phase 3 is in progress. 3.0 to 3.3 are done. 3.4: Ridge F0 and F1 core runs are done and verified from MLflow (parents 8054a55e618243589403b90f947af2ae and 34814df7be4449919f7043cfaae61043). XGBoost F0 and F1 core runs are done and verified (parents 1189c981849d4e3d9afaccfb7c41dd69 and dd5d972181c0482b99a5f329229fbd4b; N = 4). XGBoost F2 (needs the fold-wise macro transformer inside each inner fold) and Random Forest F0/F1 are next.
-- Latest code on dev: 9fd7e04 (models/run_ridge.py), c69a46b (Ridge alpha selection in models/tuning.py), 40e3b3f (inner purged splitter), 467c693 (weekly IC schedule and runner). Docs: b31dbaa, d7eb152. main is at 97729b7 (PR #1). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
-- Tests: 51 pass (python -m pytest -q), 1 MLflow/SQLAlchemy deprecation warning. data/ and the MLflow store (mlflow.db sha256 566691e3fea8, backed up 2026-11-30 in ~/nuroquant_backups) are backed up outside git.
+## Active state (2026-12-03)
+- Phase 3 is in progress. 3.0 to 3.3 are done. 3.4: Ridge F0/F1 and XGBoost F0/F1 core runs are done and verified (parents 8054a55e618243589403b90f947af2ae, 34814df7be4449919f7043cfaae61043, 1189c981849d4e3d9afaccfb7c41dd69, dd5d972181c0482b99a5f329229fbd4b; N = 4). The runner refactor (46a4f3b) and its weekly-coverage fix (0503311) are verified. XGBoost F2 core and Random Forest F0/F1 are next, then LSTM and the robustness runs.
+- Latest code on dev: 0503311 (weekly coverage fix), 46a4f3b (runner refactor), 51bd747 (XGBoost F2 per-fold macro transformer). Core runs keep their original commits (Ridge 9fd7e04, XGBoost 36de277). main is at 97729b7 (PR #1). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
+- Tests: 66 pass (python -m pytest -q), 1 MLflow/SQLAlchemy deprecation warning. data/ and the MLflow store (mlflow.db sha256 566691e3fea8, backed up 2026-11-30 in ~/nuroquant_backups) are backed up outside git.
 - Fixed references: seeds (42, 43, 44) in models/tracking.py; splits hash b53636f3906a; weekly IC schedule = every 5th trading day anchored at 2019-03-29 (239 dates, last 2023-12-19); Ridge grid 1 to 100000; XGBoost grid pre-registered 2026-11-26.
 - Primary sentiment scorer: ProsusAI/finbert (validation macro F1 0.516). Robustness variant: yiyanghkust/finbert-tone, all articles scored.
 - Environment: Fedora, Python 3.14.8, mlflow 3.17.1, xgboost 3.4.1.
@@ -111,3 +111,10 @@ Newest first. Each entry: what was done, findings, pending items.
 - 2026-10-14: Phase 1 closed; warm-up data verified; dev merged to main; tag phase1-complete.
 - 2026-10-13: evaluation design frozen; README rebuilt (see DECISION_LOG.MD).
 - 2026-09-26 to 2026-10-07: scope reset, universe locked, data pipeline built.
+
+## 2026-12-03 - Runner refactor verified
+
+- Reviewed commit 46a4f3b (2026-12-02, written with Copilot and Antigravity agents) against 51bd747: shared CPCV runner (run_cpcv_experiment), Ridge and XGBoost as callbacks, input validation in cpcv.py and transform.py, models/phase3_qa.py and requirements-core.txt added. Tuning now invalidates an inner candidate if any date IC is non-finite (previously skipped).
+- Found and fixed a runner bug (0503311): the weekly coverage check required all 239 dates in every split; it now uses that split's test dates.
+- Verified: 66 tests pass; splits hash b53636f3906a; seeds (42, 43, 44); split-18 smoke runs for Ridge F0 and XGBoost F0 match the original core runs exactly (-0.018969225064886897 and 0.006384872080088987). Existing core runs were not re-run. N = 4.
+- Next: XGBoost F2 dry run (python -m models.run_xgb F2 smoke dry 0,1), then F2 core, verify, back up MLflow.

@@ -189,3 +189,33 @@ widening would be a new logged trial.
 
 N = 4 after these runs (ridge F0/F1, xgboost F0/F1). MLflow store backed
 up 2026-11-30 (mlflow.db sha256 566691e3fea8; mlruns archive checked).
+
+### 2026-12-03 — Runner refactor verification and weekly-coverage fix
+
+Commit 46a4f3b (2026-12-02, written with Copilot and Antigravity agents)
+refactored the Phase 3 runners. Reviewed against 51bd747. Changes: the CPCV
+outer loop is now one shared function (run_cpcv_experiment in
+models/runner.py) and Ridge and XGBoost are callbacks on it; models/tuning.py
+has one select_xgb_config (the duplicate definition was removed) and
+XGB_SEEDS now comes from SEEDS (same values, 42/43/44); cpcv.py and
+transform.py gained input validation only (assert became ValueError); count_trials
+now counts FINISHED runs only; fitted models are also saved as run
+artifacts; models/phase3_qa.py (core-run completeness check) and
+requirements-core.txt were added.
+
+One intended semantic change: inner-fold ICs with any non-finite date now
+invalidate that candidate (error if all candidates are invalid) instead of
+being skipped by the pandas mean. No NaN occurred in the original core runs
+(all 28 children finished with finite weekly ICs), so selection is unchanged.
+
+Commit 0503311 fixes a bug in the new runner: the weekly coverage check
+required all 239 global weekly dates in every split. It now checks only that
+split's own test dates.
+
+Verification: 66 tests pass; splits hash still b53636f3906a and seeds
+(42, 43, 44); smoke runs on split 18 (3, 4) at 0503311 match the original
+core runs exactly: Ridge F0 -0.018969225064886897 (core 9fd7e04) and XGBoost
+F0 0.006384872080088987 (core 36de277).
+
+The existing core runs were not re-run and stay at their original commits;
+new runs record later commits. No design change, no result changed. N = 4.
