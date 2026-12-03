@@ -7,9 +7,15 @@
 | Report date | 2026-10-20 |
 | Phase period | 2026-10-14 (Phase 1 closed, Phase 2 started) to 2026-10-20 (QA gate 24/24) |
 | Author | Kedrick Selvanesan |
-| Git reference | branch `dev`, closing commit `c80280a` (merge of the final README and docs commits); `main` still at `ae19c97`; tag `phase2-complete` pending |
+| Git reference | branch `dev`, closing commit `c80280a` (merge of the final README and docs commits); tag `phase2-complete` on `c80280a`; merged into `main` via PR #1 (`97729b7`, 2026-10-26) |
 | Status | Complete with one documented exception (FinBERT validation F1 below target; fallback rule satisfied) |
 | Gate result | Phase 2 QA (`07_phase2_qa.py`): 24/24 checks passed. Before the acceptance rule was written into check 24 the run showed 23/24 (FinBERT macro F1 0.516 vs target ~0.65). |
+
+> Record as of 2026-10-20. Updates after close:
+> - Tag `phase2-complete` is on `c80280a`.
+> - `data/` was backed up outside git on 2026-10-26.
+> - `requirements.txt` was added (`d728b05`) and verified in a clean venv on 2026-10-26.
+> - `dev` was merged into `main` via PR #1 (`97729b7`) on 2026-10-26.
 
 ## 1. Executive Summary
 Phase 2 was meant to turn the Phase 1 data into leakage-safe model inputs: technical (F0), sentiment (F1) and macro (F2) features, three targets, one combined panel, and a check that FinBERT sentiment is usable. It delivered all of that. The panel has 36,510 rows (30 tickers x 1,217 dates, 2019-03-04 to 2023-12-29), of which 35,790 rows (1,193 dates, 2019-03-29 to 2023-12-21) are model rows, about 239 non-overlapping weekly cross-sections. FinBERT (ProsusAI/finbert) scored all 141,667 articles; on 200 hand-labeled headlines its macro F1 is 0.516 (95% bootstrap CI 0.44-0.59), below the ~0.65 target, so per protocol a second scorer (yiyanghkust/finbert-tone, F1 0.581 on the same labels) was scored on all articles as a robustness variant.
@@ -37,17 +43,17 @@ Headline numbers:
 | 8 | Power simulation before modeling | 80% power needs an IC gain of about 0.015-0.032 (rho 0.7-0.9, alpha 0.05-0.01) | `08_power_sim.py`, `results/power_simulation.csv` | Done |
 | 9 | One QA gate for the phase | 24 checks, 24 pass | `07_phase2_qa.py` | Done |
 | 10 | Docs, README and Decision Log updated | Root README (43,547 B), `docs/` folder (9 files), Decision Log with all Phase 2 entries | commits `c853f35`, `ed7aa62`, `78b6a0e` | Done |
-| 11 | Data backup, merge `dev` to `main`, tag `phase2-complete` | Not yet done | n/a | Pending |
+| 11 | Data backup, merge `dev` to `main`, tag `phase2-complete` | Tag on `c80280a`; `data/` backed up and `dev` merged to `main` on 2026-10-26 | PR #1 (`97729b7`) | Done (after close) |
 
 ## 3. Deliverables Inventory
 | Path | Contents / size | Used by next phase? | Git-tracked? | Backup location |
 |---|---|---|---|---|
-| `data/features/panel_phase2.parquet` | 36,510 rows x 24 columns: `date`, `ticker`, 12 F0, 6 F1, 3 targets, `model_row` | Yes (main training input) | No (`data/` ignored) | None yet (pending) |
-| `data/features/f0_raw.parquet`, `f0_ranked.parquet` | 36,510 rows x 14 columns (keys + 12 features), raw and rank-normalized | Yes (raw `vol20`, `beta60` for interactions) | No | None yet |
-| `data/features/f1_sent_raw.parquet`, `f1_sent_ranked.parquet` | 36,510 rows; 6 sentiment features (+ `z_undefined` in raw only) | Yes | No | None yet |
-| `data/features/f2_macro_raw.parquet` | 1,217 dates x 10 raw stationary macro signals | Yes (fold-wise transformer) | No | None yet |
-| `data/features/finbert_scores.parquet` | 141,667 rows: `news_id`, `p_pos`, `p_neg`, `p_neu`, `score` (ProsusAI/finbert) | Yes | No | None yet |
-| `data/features/finbert_tone_scores.parquet` | Same schema (yiyanghkust/finbert-tone) | Yes (robustness variant) | No | None yet |
+| `data/features/panel_phase2.parquet` | 36,510 rows x 24 columns: `date`, `ticker`, 12 F0, 6 F1, 3 targets, `model_row` | Yes (main training input) | No (`data/` ignored) | Backed up outside git (2026-10-26) |
+| `data/features/f0_raw.parquet`, `f0_ranked.parquet` | 36,510 rows x 14 columns (keys + 12 features), raw and rank-normalized | Yes (raw `vol20`, `beta60` for interactions) | No | Backed up outside git (2026-10-26) |
+| `data/features/f1_sent_raw.parquet`, `f1_sent_ranked.parquet` | 36,510 rows; 6 sentiment features (+ `z_undefined` in raw only) | Yes | No | Backed up outside git (2026-10-26) |
+| `data/features/f2_macro_raw.parquet` | 1,217 dates x 10 raw stationary macro signals | Yes (fold-wise transformer) | No | Backed up outside git (2026-10-26) |
+| `data/features/finbert_scores.parquet` | 141,667 rows: `news_id`, `p_pos`, `p_neg`, `p_neu`, `score` (ProsusAI/finbert) | Yes | No | Backed up outside git (2026-10-26) |
+| `data/features/finbert_tone_scores.parquet` | Same schema (yiyanghkust/finbert-tone) | Yes (robustness variant) | No | Backed up outside git (2026-10-26) |
 | `features/*.py` (00-12 and `config.py`) | 15 files, about 39 KB total | Yes (re-run reference) | Yes | GitHub (`dev`) |
 | `results/phase2_snapshot.json`, `phase2_snapshot_2026-10-15.json` | Data checksums, package versions (Python 3.14.8 and 3.12.9) | Yes | Yes | GitHub |
 | `results/finbert_revision.txt`, `finbert_run.json`, `finbert_tone_revision.txt`, `finbert_tone_run.json` | Pinned revisions and run metadata | Yes | Yes | GitHub |
@@ -57,7 +63,7 @@ Headline numbers:
 | `README.md` (root) | 43,547 B; scope reference with section 2.4.1 | Yes | Yes | GitHub |
 | `docs/` | AGENTS, BACKLOG, BRAND, CONTEXT (20,535 B), DECISION_LOG (15,236 B), DESIGN, PLAN, SESSIONS, SETUP | Yes | Yes | GitHub |
 
-**Risk:** every data file is git-ignored. Back up `data/` outside git before closing; nothing in `data/features/` can be rebuilt quickly except by re-running scripts 01-12.
+**Risk:** every data file is git-ignored. `data/` was backed up outside git on 2026-10-26; nothing in `data/features/` can be rebuilt quickly except by re-running scripts 01-12.
 
 ## 4. Scope and Design Changes
 | Date | Change | From -> To | Reason | Impact on later phases | Logged in |
@@ -136,15 +142,15 @@ Headline numbers:
 | 13 | Environment changed (Python 3.14.8) | L | Reproducibility | Same package versions; snapshots kept |
 
 ## 8. Open Decisions and Blockers
-| Decision / blocker | Owner | Needed by (phase / date) | Recommended option |
-|---|---|---|---|
-| Back up `data/` outside git | Author | Before merging to `main` | External drive or cloud folder |
-| Merge `dev` into `main` and tag `phase2-complete` | Author | Phase 2 close | Merge, verify README first line, push tags |
-| `requirements.txt` with pinned versions | Author | Start of Phase 3 | Pin the versions in `results/phase2_snapshot.json` |
-| Parameterize `04_sentiment_features.py` (scores file, output suffix) for the finbert-tone variant | Author | Phase 3 robustness | New output files; never overwrite the primary F1 files |
-| Static GICS sector map (groups >= 3) | Author | Phase 4 | One snapshot date |
-| Ken French factor data covers 2019-2023 and aligns to the calendar | Author | Phase 4 | Check early |
-| Whether to keep the LSTM or drop it | Author | Before any Phase 4 significance results are viewed | Keep (logged decision) |
+| Decision / blocker | Owner | Needed by (phase / date) | Recommended option | Status after close |
+|---|---|---|---|---|
+| Back up `data/` outside git | Author | Before merging to `main` | External drive or cloud folder | Done 2026-10-26 |
+| Merge `dev` into `main` and tag `phase2-complete` | Author | Phase 2 close | Merge, verify README first line, push tags | Done (tag `c80280a`; PR #1 `97729b7`) |
+| `requirements.txt` with pinned versions | Author | Start of Phase 3 | Pin the versions in `results/phase2_snapshot.json` | Done (`d728b05`, verified 2026-10-26) |
+| Parameterize `04_sentiment_features.py` (scores file, output suffix) for the finbert-tone variant | Author | Phase 3 robustness | New output files; never overwrite the primary F1 files | Open (Phase 3 R4) |
+| Static GICS sector map (groups >= 3) | Author | Phase 4 | One snapshot date | Open |
+| Ken French factor data covers 2019-2023 and aligns to the calendar | Author | Phase 4 | Check early | Open |
+| Whether to keep the LSTM or drop it | Author | Before any Phase 4 significance results are viewed | Keep (logged decision) | Keep; LSTM F0/F1 committed |
 
 ## 9. Hand-off Notes for the Next Phase
 **Inputs ready**
@@ -204,7 +210,7 @@ Headline numbers:
 - **Planned vs actual:** no planned duration is recorded in the repo. Actual: 7 calendar days (2026-10-14 to 2026-10-20). The main time sinks were the hand labeling, the validation shortfall (second scorer) and the docs restructure.
 
 ## 12. Repo and Process Notes
-- **Branching:** `main` at `ae19c97` (Phase 1 close). `dev` at `c80280a` holds all Phase 2 work. Tags: `phase1-complete`; `phase2-complete` pending.
+- **Branching:** at close, `main` was at `ae19c97` and `dev` at `c80280a`. Tags: `phase1-complete` (`ae19c97`), `phase2-complete` (`c80280a`). `main` = `97729b7` after PR #1 (2026-10-26).
 - **Merge history:** two merges on `dev` on 2026-10-20 (`3a9af53`, `c80280a`) joined local commits with remote docs pushes; nothing was lost (checked by file sizes and diff stats).
 - **Process incidents and rules added:**
   - Stale README on `dev` after a delegated edit: verify edits by diff and size; rule recorded in `AGENTS.md` (read the current version from GitHub before editing, never overwrite from a stale copy).
@@ -215,7 +221,7 @@ Headline numbers:
 ## 13. Sign-off Checklist
 - [x] All gate checks pass (or exceptions documented): QA 24/24; FinBERT F1 shortfall documented with the fallback satisfied
 - [x] README updated; Decision Log updated
-- [ ] Deliverables committed or backed up (git-ignored data included): code and results committed; `data/` backup pending
+- [x] Deliverables committed or backed up (git-ignored data included): code and results committed; `data/` backed up 2026-10-26
 - [x] Open decisions assigned to a phase
-- [ ] Branches merged and tagged: `dev` to `main` and `phase2-complete` pending
-- [ ] Hand-off notes reviewed (author to review before starting Phase 3)
+- [x] Branches merged and tagged: `phase2-complete` on `c80280a`; `dev` merged to `main` via PR #1 (2026-10-26)
+- [x] Hand-off notes used to start Phase 3 (2026-10-26)

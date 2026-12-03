@@ -219,3 +219,12 @@ F0 0.006384872080088987 (core 36de277).
 
 The existing core runs were not re-run and stay at their original commits;
 new runs record later commits. No design change, no result changed. N = 4.
+
+### 2026-12-03 — Copilot agent workflow and documentation consolidation
+
+Decision: code is written with GitHub Copilot using nine specialist agents in .github/agents/ (experiment-runner, leakage-auditor, data-pipeline-engineer, test-engineer, documentation-specialist, release-manager, security-reviewer, cloud-engineer, thesis-writer). Perplexity checks diffs and fixes errors. Kedrick runs core runs, approves changes, merges and tags.
+
+The project docs were consolidated from eleven files to five active ones: README.md, AGENTS.md (root), docs/STATUS.md (replaces PLAN, BACKLOG, SESSIONS and the status parts of CONTEXT), docs/PROJECT.md (frozen design, data and limits from CONTEXT, plus the BRAND wording rules) and docs/DECISIONS.md (renamed from DECISION_LOG.MD). Superseded files, including the old scope README, SETUP and DESIGN, are in docs/archive/ and are not read by agents unless asked. Phase reports (Phase 1, 2, 3a) are stored in docs/reports/, reversing the 2026-10-20 decision to keep them outside the repo.
+
+Safeguards: one concern per commit; agent diffs read before running (46a4f3b contained one runner bug, fixed in 0503311); leakage-auditor on any change to models/; core runs only on a clean tree. No change to the frozen design, results or N (= 4).
+

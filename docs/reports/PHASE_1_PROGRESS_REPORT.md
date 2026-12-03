@@ -7,9 +7,16 @@
 | Report date | 2026-10-14 |
 | Phase period | 2026-09-26 (scope reset) to 2026-10-14 (close, after warm-up data) |
 | Author | Kedrick Selvanesan |
-| Git reference | `main` = `dev` at `ae19c97` ("fully completed phase 1"); no tag confirmed |
+| Git reference | `main` = `dev` at `ae19c97` ("fully completed phase 1"); tag `phase1-complete` on `ae19c97` (confirmed after close) |
 | Status | Complete with one documented exception (NVDA coverage) |
 | Gate result | Phase 1 QA (`16_phase1_qa.py`): 31/31 passed on the real data |
+
+> Record as of 2026-10-14. Updates after close:
+> - Tag `phase1-complete` exists on `ae19c97`.
+> - `data/` was backed up outside git on 2026-10-26.
+> - Python and package versions and data checksums are recorded in `results/phase2_snapshot.json` (Phase 2).
+> - The weekly cross-section count is about 239, not ~245 (counted from the real panel in Phase 2).
+> - Open decisions were resolved or reassigned as shown in section 8.
 
 ## 1. Executive Summary
 Phase 1 produced a clean, look-ahead-safe dataset for a 30-stock large-cap universe over 2019–2023: 37,740 price rows, 141,667 news articles and 9 daily macro series. The universe was cut from 50 to 30 tickers, and the timeline from 2016–2026 to 2019–2023. The coverage gate was tightened to 100% month coverage, with one deliberate exception (NVDA, 81.7%). Warm-up prices and untrimmed macro were added on 2026-10-14 for rolling-window features. The next phase must know three things: news is 98.2% FNSPID, no news exists before 2019, and the first ~60 trading days of 2019 are excluded from modeling.
@@ -64,7 +71,7 @@ News schema: `news_id, feature_date, ticker, source, text_type, text, published_
 | 2026-10-09 | Benchmark | SPY -> equal-weight 30-stock universe | Universe is not index-representative | Phase 5 baselines: EW-30, F0, random, reversal |
 | 2026-10-09 to 10-13 | Evaluation design frozen | Hypotheses, CPCV (N=8, k=2), BH, deflated Sharpe, MLflow only (W&B dropped) | Pre-registration | Phases 3–5 follow README 2.6 |
 | 2026-10-13 | Warm-up data | Documented: separate files, no 2018 news | Rolling windows need history | See section 9 |
-| 2026-10-13 | First ~60 trading days of 2019 | Dropped from all tiers via one `FIRST_MODEL_DATE` | 60-day sentiment windows not formed | ~245 weekly cross-sections remain |
+| 2026-10-13 | First ~60 trading days of 2019 | Dropped from all tiers via one `FIRST_MODEL_DATE` | 60-day sentiment windows not formed | ~245 weekly cross-sections remained (counted as 239 in Phase 2) |
 | 2026-10-14 | Warm-up fetched and verified | Planned -> done | Close Phase 1 | Ready for feature code |
 
 ## 5. Errors, Bugs and Debugging Record
@@ -111,7 +118,7 @@ Other notes:
 | 1 | Survivorship (458 survivors of 500) | M | Backtest returns | Claim scope; do not say "no survivorship bias" |
 | 2 | News is 98.2% FNSPID | H | H1 interpretation | Say "headline sentiment from FNSPID" |
 | 3 | Universe chosen partly by FNSPID availability (12 large caps screened out) | M | Generalization | State in thesis |
-| 4 | Short, regime-specific sample (~245 weekly cross-sections) | H | Power for H1/H2 | Power simulation; report null results as findings |
+| 4 | Short, regime-specific sample (~245 estimated; 239 counted in Phase 2) | H | Power for H1/H2 | Power simulation; report null results as findings |
 | 5 | Sector skew (about 10 tech names, 1 bank, 1 utility) | M | Exposure analysis | Sector-neutral IC; exploratory |
 | 6 | FNSPID date-only timestamps (t+1) | L | Understates sentiment value | Conservative; documented |
 | 7 | Market-cap screen uses a look-ahead proxy | L | Selection only | Documented |
@@ -120,14 +127,14 @@ Other notes:
 | 10 | Data files git-ignored | M | Loss of data | Backup and checksums |
 
 ## 8. Open Decisions and Blockers (carried to Phase 2)
-| Decision | Needed by | Recommended option |
-|---|---|---|
-| Hand-label the 200-headline FinBERT sample (and decide on a second labeler) | Before F1 features | Start now, in parallel with the scoring run |
-| Finalize technical feature list and check correlations (drop above 0.95) | Before F0 | Build the full set, then prune |
-| Power simulation to confirm minimum detectable IC difference (~0.02–0.034 estimated) | Before modeling | Run before Phase 3 |
-| Static sector mapping and snapshot date | Phase 4 exposure work | One GICS snapshot, groups of at least 3 |
-| LSTM fallback deadline date | End of Phase 3 | Set a calendar date now |
-| Ken French factor data covers 2019–2023 and aligns to the trading calendar | Phase 4 | Check early |
+| Decision | Needed by | Recommended option | Status after close |
+|---|---|---|---|
+| Hand-label the 200-headline FinBERT sample (and decide on a second labeler) | Before F1 features | Start now, in parallel with the scoring run | Done 2026-10-20 (single labeler) |
+| Finalize technical feature list and check correlations (drop above 0.95) | Before F0 | Build the full set, then prune | Done 2026-10-15 (max corr 0.945, none dropped) |
+| Power simulation to confirm minimum detectable IC difference (~0.02-0.034 estimated) | Before modeling | Run before Phase 3 | Done 2026-10-15 (0.015-0.032) |
+| Static sector mapping and snapshot date | Phase 4 exposure work | One GICS snapshot, groups of at least 3 | Open (Phase 4) |
+| LSTM fallback deadline date | End of Phase 3 | Set a calendar date now | Resolved 2026-10-20: no calendar deadline; any drop decision is logged before Phase 4 results are viewed |
+| Ken French factor data covers 2019-2023 and aligns to the trading calendar | Phase 4 | Check early | Open (Phase 4) |
 
 ## 9. Hand-off Notes for Phase 2
 **Inputs ready**
@@ -169,7 +176,7 @@ Other notes:
 - Warm-up prices: `python fetch_and_validate/7_fetch_price_ohlcv.py --start 2018-07-01 --end 2019-01-01 --out data/prices/ohlcv_warmup.csv`.
 - Macro: `python fetch_and_validate/6_fetch_macro_fred.py` writes both macro files.
 - QA: `python fetch_and_validate/16_phase1_qa.py`.
-- Not yet recorded: Python and package versions, data checksums. Add them to Phase 2's setup.
+- Python and package versions and data checksums were not recorded at close; they were added in Phase 2 (`results/phase2_snapshot.json`).
 
 ## 11. Timeline
 | Date | Milestone | Commit |
@@ -190,8 +197,8 @@ Other notes:
 ## 13. Sign-off Checklist
 - [x] QA gate passes (31/31; NVDA exception documented)
 - [x] README and Decision Log updated
-- [ ] Data files backed up outside git, with checksums
+- [x] Data files backed up outside git, with checksums (backup confirmed 2026-10-26; checksums in `results/phase2_snapshot.json`)
 - [x] Open decisions assigned to Phase 2
 - [x] `dev` merged into `main`
-- [ ] Optional tag `phase1-complete` created
-- [ ] Hand-off notes reviewed before Phase 2 starts
+- [x] Tag `phase1-complete` created (on `ae19c97`)
+- [x] Hand-off notes used to start Phase 2 (2026-10-14)

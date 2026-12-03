@@ -1,6 +1,6 @@
 # NuroQuant Copilot agents
 
-Put these files in `.github/agents/` (Copilot may require the `.agent.md` suffix, for example `cloud-engineer.agent.md`). Each agent reads `docs/AGENTS.md`, `docs/CONTEXT.md` and `docs/PLAN.md` first, so the repo docs stay the single source of truth.
+Put these files in `.github/agents/` (Copilot may require the `.agent.md` suffix, for example `cloud-engineer.agent.md`). Each agent follows the root `AGENTS.md` and reads `docs/STATUS.md` first, so the repo docs stay the single source of truth.
 
 | Agent | Use it for |
 |---|---|
