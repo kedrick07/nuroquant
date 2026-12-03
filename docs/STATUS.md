@@ -37,7 +37,7 @@ Single place for current state. Update after every major change. The checklist i
 - [x] Splits hash and seeds unchanged
 - [x] Split-18 smoke runs for Ridge F0 and XGBoost F0 match the core runs exactly
 - [x] Refactor logged in the Decision Log
-- [ ] `git status --short` clean after the docs consolidation commit
+- [x] `git status --short` clean after the docs consolidation commit
 
 **R1 XGBoost F2**
 - [ ] Dry run on splits 0,1
