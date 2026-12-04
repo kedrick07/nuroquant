@@ -272,3 +272,12 @@ F1 core runs (28 outer splits each), the cap is 2,688 tuning fits plus
 search is allowed after results are seen; any change must be logged as a
 new trial first. Seeds, splits, metric, purge and embargo remain pinned.
 
+### 2026-12-04 — Random Forest MLflow artifact policy
+
+Fitted RF models are not saved as MLflow child-run artifacts because their
+pickled size is disproportionate to the prediction and parameter artifacts.
+RF child runs retain predictions, parameters, metrics, and inner-fold scores.
+If RF feature importance is needed, refit the model from the logged config
+and fixed seeds. RF_GRID, RF_FIXED, seeds, tie rule, tuning, and predictions
+are unchanged. models/runner.py is unchanged.
+

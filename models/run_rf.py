@@ -21,12 +21,10 @@ def run_rf(tier, family="core", variant="main", splits=None,
             mr, calendar, train_pos, features, weekly
         )
         seed_preds = []
-        models = []
         for seed in RF_SEEDS:
             model = rf_model(config, seed)
             model.fit(train[features], train[TARGET])
             seed_preds.append(model.predict(test[features]))
-            models.append(model)
 
         name = config_name(config)
         return (
@@ -40,7 +38,6 @@ def run_rf(tier, family="core", variant="main", splits=None,
             {config_name(RF_GRID[i]): float(value)
              for i, value in inner.items()},
             name,
-            models,
         )
 
     return run_cpcv_experiment(

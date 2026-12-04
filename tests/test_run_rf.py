@@ -54,7 +54,9 @@ def test_rf_runner_wires_seed_averaged_fit_into_shared_cpcv(monkeypatch):
         panel_path="test-panel.parquet", tracking_kwargs={"db_path": "test.db"},
     )
 
-    pred, params, metrics, inner_scores, summary, models = captured["fit_result"]
+    fit_result = captured["fit_result"]
+    assert len(fit_result) == 5
+    pred, params, metrics, inner_scores, summary = fit_result
     assert result == "parent-run-id"
     assert captured["model_name"] == "random_forest"
     assert captured["allowed_tiers"] == ("F0", "F1")
@@ -75,4 +77,3 @@ def test_rf_runner_wires_seed_averaged_fit_into_shared_cpcv(monkeypatch):
     assert metrics == {"inner_best_ic": 0.4}
     assert inner_scores["leaf5_mfsqrt"] == 0.1
     assert summary == "leaf5_mfsqrt"
-    assert len(models) == 3
