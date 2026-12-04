@@ -228,6 +228,11 @@ The project docs were consolidated from eleven files to five active ones: README
 
 Safeguards: one concern per commit; agent diffs read before running (46a4f3b contained one runner bug, fixed in 0503311); leakage-auditor on any change to models/; core runs only on a clean tree. No change to the frozen design, results or N (= 4).
 
+features/*.py received an import-path header edit only (try relative import,
+fall back to `from config import *`); __init__.py files were added to
+features/ and fetch_and_validate/. No feature logic changed and Phase 2
+outputs were not regenerated.
+
 ### 2026-12-04 — XGBoost F2 core results
 
 R1 completed under the 2026-11-26 protocol (code commit db15f5724bb8cb56bc31663b04c64fa6962c59d6, clean tree, seeds 42, 43, 44, splits hash b53636f3906a). Parent b4e7c626d1664357b55439dbb12274c6 has 28 FINISHED children, 36 features, trial_family=core, counts_toward_N=true, and git_dirty=false. The mean child weekly IC equals the parent mean split weekly IC: -0.00693425930359715. Splits contain 59 or 60 weekly test dates.
