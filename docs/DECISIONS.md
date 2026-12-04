@@ -236,3 +236,34 @@ The selected configuration used 300 trees in 19 of 28 splits (upper edge), depth
 
 The MLflow store was backed up after the run to ~/nuroquant_backups: mlflow_20261204_1453.db (sha256 9bc0ce6d6ba136a45a30ec44057e0addff0b91f2e25fe96d880c5c7e2cdb86dd) and mlruns_20261204_1453.tar.gz (sha256 e729581d2943e7996e06e56f46590981f2d49bbc086454bd15e0a19d2d99801e). No design change.
 
+### 2026-12-04 — Random Forest F0/F1 tuning protocol
+
+Pre-registered before implementing Random Forest tuning or viewing any RF
+results. The same grid and compute budget apply independently to F0 and F1.
+
+Estimator: `RandomForestRegressor` with `criterion="squared_error"`,
+`bootstrap=True`, `max_depth=None`, `max_samples=None`,
+`min_samples_split=2`, `n_estimators=200`, `n_jobs=-1`; use each fixed
+seed (42, 43, 44) as `random_state`. No early stopping.
+
+Grid: `min_samples_leaf` {5, 20} x `max_features` {"sqrt", 0.5} = 4
+configurations. Tune independently for each outer CPCV split and tier.
+For each configuration, fit all three seeds on each of the 4 inner purged
+folds (purge 5 trading days, embargo 20); select by the mean weekly rank IC
+across the 4 folds and 3 seeds using the global weekly schedule. Each
+candidate must have finite weekly IC throughout; do not skip invalid
+folds or dates. Final outer-test predictions are the mean of the three
+seed predictions fit on the full outer training set.
+
+Tie rule: configurations within 1e-12 of the best mean IC tie. Prefer
+larger `min_samples_leaf`, then `"sqrt"` over `0.5` for `max_features`.
+This deterministically prefers the more regularized/smaller-feature
+configuration.
+
+Budget per outer split and tier: 4 configurations x 4 folds x 3 seeds =
+48 tuning fits, plus 3 final seed fits; 200 trees per fit. Across F0 and
+F1 core runs (28 outer splits each), the cap is 2,688 tuning fits plus
+168 final fits (2,856 fits; 571,200 trees). No grid expansion or extra
+search is allowed after results are seen; any change must be logged as a
+new trial first. Seeds, splits, metric, purge and embargo remain pinned.
+
