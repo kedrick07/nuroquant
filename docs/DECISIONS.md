@@ -228,3 +228,11 @@ The project docs were consolidated from eleven files to five active ones: README
 
 Safeguards: one concern per commit; agent diffs read before running (46a4f3b contained one runner bug, fixed in 0503311); leakage-auditor on any change to models/; core runs only on a clean tree. No change to the frozen design, results or N (= 4).
 
+### 2026-12-04 — XGBoost F2 core results
+
+R1 completed under the 2026-11-26 protocol (code commit db15f5724bb8cb56bc31663b04c64fa6962c59d6, clean tree, seeds 42, 43, 44, splits hash b53636f3906a). Parent b4e7c626d1664357b55439dbb12274c6 has 28 FINISHED children, 36 features, trial_family=core, counts_toward_N=true, and git_dirty=false. The mean child weekly IC equals the parent mean split weekly IC: -0.00693425930359715. Splits contain 59 or 60 weekly test dates.
+
+The selected configuration used 300 trees in 19 of 28 splits (upper edge), depth 3 in 13, and min_child_weight 50 in 12 (lower edge), all from the pre-registered grid. Grid unchanged; widening it would require a new logged trial. N = 5.
+
+The MLflow store was backed up after the run to ~/nuroquant_backups: mlflow_20261204_1453.db (sha256 9bc0ce6d6ba136a45a30ec44057e0addff0b91f2e25fe96d880c5c7e2cdb86dd) and mlruns_20261204_1453.tar.gz (sha256 e729581d2943e7996e06e56f46590981f2d49bbc086454bd15e0a19d2d99801e). No design change.
+
