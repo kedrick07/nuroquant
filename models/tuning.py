@@ -4,6 +4,7 @@ from itertools import product
 
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 from xgboost import XGBRegressor
 
@@ -12,6 +13,21 @@ from models.runner import RET, TARGET, rank_ic_by_date
 from models.tracking import SEEDS
 
 RIDGE_GRID = (1.0, 10.0, 100.0, 1_000.0, 10_000.0, 100_000.0)
+
+RF_FIXED = dict(
+    criterion="squared_error",
+    bootstrap=True,
+    max_depth=None,
+    max_samples=None,
+    min_samples_split=2,
+    n_estimators=200,
+    n_jobs=-1,
+)
+RF_SEEDS = SEEDS
+RF_GRID = [
+    {"min_samples_leaf": leaf, "max_features": features}
+    for leaf, features in product((5, 20), ("sqrt", 0.5))
+]
 
 XGB_FIXED = dict(
     objective="reg:squarederror",
@@ -79,6 +95,42 @@ def select_ridge_alpha(mr, calendar, outer_train_pos, features,
     mean_ic, valid = _aggregate_ic(rows, "alpha")
     best = valid.index[valid >= valid.max() - 1e-12].max()
     return float(best), mean_ic
+
+
+def rf_model(config, seed):
+    return RandomForestRegressor(**RF_FIXED, **config, random_state=seed)
+
+
+def rf_complexity(config):
+    """Prefer a larger leaf, then fewer candidate features per split."""
+    feature_rank = 0 if config["max_features"] == "sqrt" else 1
+    return -config["min_samples_leaf"], feature_rank
+
+
+def select_rf_config(mr, calendar, outer_train_pos, features,
+                     weekly_dates, grid=RF_GRID, seeds=RF_SEEDS):
+    """Pick the RF config by mean weekly rank IC over inner folds and seeds."""
+    rows = []
+    for k, _, tr, va in _inner_fold_frames(
+        mr, calendar, outer_train_pos, weekly_dates
+    ):
+        for i, config in enumerate(grid):
+            for seed in seeds:
+                model = rf_model(config, seed)
+                model.fit(tr[features], tr[TARGET])
+                scored = va[["date", RET]].copy()
+                scored["pred"] = model.predict(va[features])
+                rows.append({
+                    "fold": k,
+                    "config": i,
+                    "seed": seed,
+                    "ic": _fold_mean_ic(scored),
+                })
+
+    mean_ic, valid = _aggregate_ic(rows, "config")
+    tied = valid.index[valid >= valid.max() - 1e-12]
+    best = min(tied, key=lambda i: rf_complexity(grid[i]))
+    return grid[best], mean_ic
 
 
 def inner_splits(
