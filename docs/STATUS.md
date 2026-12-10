@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-04
+Last updated: 2026-12-10
 
 Single place for current state. Update after every major change. The checklist is fixed: new work is a note in `docs/DECISIONS.md`, not a new item, unless the frozen design changes.
 
@@ -16,11 +16,11 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: run the RF two-split dry run.
-- Trial counter N = 5 (Ridge F0/F1, XGBoost F0/F1/F2). Parents: 8054a55e618243589403b90f947af2ae, 34814df7be4449919f7043cfaae61043, 1189c981849d4e3d9afaccfb7c41dd69, dd5d972181c0482b99a5f329229fbd4b, b4e7c626d1664357b55439dbb12274c6.
+- Next action: implement and verify the pre-registered supersedes/canonical rerun workflow before rerunning the seven core trials.
+- As of 2026-12-04, trial counter N = 5 (Ridge F0/F1, XGBoost F0/F1/F2). Parents: 8054a55e618243589403b90f947af2ae, 34814df7be4449919f7043cfaae61043, 1189c981849d4e3d9afaccfb7c41dd69, dd5d972181c0482b99a5f329229fbd4b, b4e7c626d1664357b55439dbb12274c6. Later RF reference runs are recorded in the Decision Log; the current tracker N was not checked in this audit.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934.
 - Code on `dev`: 0503311 (weekly coverage fix), 46a4f3b (shared runner refactor, agent-written, verified 2026-12-03), 51bd747 (XGBoost F2 per-fold macro transformer). Core runs: Ridge 9fd7e04, XGBoost F0/F1 36de277, XGBoost F2 db15f57. `main` = 97729b7. Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
-- Tests: 66 pass. Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
+- Tests: 103 pass (2026-12-10; one MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
 - Backups: `data/`; MLflow store backed up 2026-12-04 to `~/nuroquant_backups` (`mlflow_20261204_1453.db` sha256 9bc0ce6d6ba136a45a30ec44057e0addff0b91f2e25fe96d880c5c7e2cdb86dd; `mlruns_20261204_1453.tar.gz` sha256 e729581d2943e7996e06e56f46590981f2d49bbc086454bd15e0a19d2d99801e).
 - Environment: Fedora, Python 3.14.10, mlflow 3.17.1, xgboost 3.4.1, RTX 4050 6.1 GB VRAM. No LSTM calendar deadline (logged 2026-10-20).
 
@@ -94,6 +94,9 @@ Single place for current state. Update after every major change. The checklist i
 - TFT stretch run; thesis, poster, presentation.
 
 ## Notes and risks
+- 2026-12-10 audit: the seven-run rerun workflow is not ready: the runners do not accept or validate `supersedes`, and QA/export do not select canonical parents. The checklist is the 2026-12-04 snapshot; the newer Decision Log records RF F0/F1 reference runs.
+- The model panel has 30 tickers on each of 1,193 model dates, finite model inputs and exact 5-day return/rank alignment. The six source files match the Phase 2 snapshot. This is input QA, not a new model run or evidence of predictive performance.
+- One negative audit test opened the default MLflow store before the clean-tree guard stopped it. No run was created; whether opening the store caused any SQLite writes was not checked. Subsequent tests use temporary stores.
 - XGBoost chose 300 trees (grid edge) in 27 of 28 F0 splits and 22 of 28 F1 splits. Grid unchanged; widening is a new logged trial.
 - XGBoost F2 chose 300 trees in 19 of 28 splits; mean split weekly IC was -0.006934 (descriptive only; no H2 test here). Grid unchanged.
 - Low power (short, regime-specific sample): a null H1 is plausible and is reported as a finding. Simulated minimum detectable IC gain at 80% power: about 0.015-0.032.
