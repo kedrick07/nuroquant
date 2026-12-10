@@ -38,13 +38,17 @@ python -m pip check
 ```
 python -m fetch_and_validate.16_phase1_qa      # Phase 1 QA, expect 31/31
 python -m features.07_phase2_qa                # Phase 2 QA, expect 24/24
-python -m pytest -q                            # 66 tests
+python -m pytest -q                            # full test suite
 python -m models.tracking                      # splits sha b53636f3906a, seeds (42, 43, 44)
 python -m models.run_ridge F0 smoke dry 0,1    # tier, family, variant, splits
-python -m models.run_xgb F2 core main          # core run: clean git tree first
 python -m models.phase3_qa                     # core-run completeness check
 ```
 Phase 2 feature scripts run in order `features/00` to `features/12` (see `docs/archive/SETUP.md`). Do not re-run `features/02_make_label_sample.py` after labeling.
+
+Core runs require a clean git tree. Parents record the actual panel SHA-256;
+XGBoost F2 also records the macro and recipe SHA-256. The seven planned
+reruns are blocked until the pre-registered supersedes/canonical workflow is
+implemented and verified; see `docs/DECISIONS.md`.
 
 ## Layout
 `fetch_and_validate/` Phase 1 pipeline, `features/` Phase 2 scripts and `config.py`, `models/` Phase 3 code, `tests/` pytest, `results/` small tracked outputs, `docs/` project documents, `.github/` Copilot instructions, agents and PR template.
