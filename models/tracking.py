@@ -71,6 +71,8 @@ def parent_run(model, tier, variant, family, splits_hash=None,
     if family not in FAMILY_COUNTS:
         raise ValueError(f"unknown trial_family {family!r}; use {list(FAMILY_COUNTS)}")
     commit, dirty = git_info()
+    if family == "core" and dirty:
+        raise RuntimeError("core runs require a clean git tree")
     trial_id = f"{model}_{tier}_{variant}"
     run_name = f"{trial_id}_{family}_{datetime.now():%Y%m%d-%H%M}"
     tags = {

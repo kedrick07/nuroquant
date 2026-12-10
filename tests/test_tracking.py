@@ -10,7 +10,8 @@ from models.tracking import SEEDS, splits_sha256
 
 
 @pytest.fixture
-def tracking(tmp_path):
+def tracking(tmp_path, monkeypatch):
+    monkeypatch.setattr(tracking_module, "git_info", lambda: ("a" * 40, False))
     setup(db_path=tmp_path / "t.db", artifact_dir=tmp_path / "art", experiment="t")
     return "t"
 
@@ -98,6 +99,16 @@ def test_invalid_family_raises(tracking):
             pass
 
 
+def test_dirty_tree_rejects_core_before_creating_run(tracking, monkeypatch):
+    monkeypatch.setattr(tracking_module, "git_info", lambda: ("a" * 40, True))
+    with pytest.raises(RuntimeError, match="clean git tree"):
+        with parent_run("ridge", "F0", "main", "core", splits_hash="abc"):
+            pass
+    experiment = mlflow.get_experiment_by_name(tracking)
+    assert not MlflowClient().search_runs([experiment.experiment_id])
+    assert run_one("ridge", "F0", "dry", "smoke")
+
+
 def test_count_trials_uses_distinct_trial_ids(tracking):
     run_one("xgb", "F1", "base", "core")
     run_one("xgb", "F1", "base", "core")
@@ -106,7 +117,8 @@ def test_count_trials_uses_distinct_trial_ids(tracking):
     assert count_trials("t") == 2
 
 
-def test_count_trials_missing_experiment_and_unfinished(tmp_path):
+def test_count_trials_missing_experiment_and_unfinished(tmp_path, monkeypatch):
+    monkeypatch.setattr(tracking_module, "git_info", lambda: ("a" * 40, False))
     setup(db_path=tmp_path / "empty.db", artifact_dir=tmp_path / "art", experiment="empty_exp")
     assert count_trials("nonexistent_exp") == 0
     try:
