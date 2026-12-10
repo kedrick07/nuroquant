@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
 import pytest
+from mlflow.tracking import MlflowClient
 
-from models.runner import weekly_eval_dates, rank_ic_by_date
+from models.runner import weekly_eval_dates, rank_ic_by_date, run_cpcv_experiment
+from models.tracking import file_sha256
 
 
 def test_weekly_schedule_uses_model_start():
@@ -102,3 +104,40 @@ def test_rank_ic_rejects_nonfinite_inputs(column, value):
     frame.loc[0, column] = value
     with pytest.raises(ValueError, match="non-finite"):
         rank_ic_by_date(frame)
+
+
+def test_runner_records_actual_panel_hash(tmp_path):
+    dates = pd.bdate_range("2020-01-01", periods=160)
+    panel = pd.DataFrame({
+        "date": np.repeat(dates, 3),
+        "ticker": np.tile(["A", "B", "C"], len(dates)),
+        "model_row": True,
+        "target_rank": np.tile([-0.3, 0., 0.3], len(dates)),
+        "target_ret5": np.tile([-1., 0., 1.], len(dates)),
+    })
+    path = tmp_path / "panel.parquet"
+    panel.to_parquet(path, index=False)
+    macro = tmp_path / "macro.parquet"
+    macro.write_bytes(b"synthetic macro")
+
+    def predict(s, combo, train_pos, test_pos, train, test, mr, calendar, features, weekly):
+        return test["target_ret5"].to_numpy(), {}, {}, {}, "synthetic"
+
+    run_id = run_cpcv_experiment(
+        model_name="test", tier="F0", allowed_tiers=("F0",),
+        family="smoke", variant="test", splits=[0], seeds=(),
+        parent_params={}, fit_predict_split=predict, panel_path=path,
+        data_paths={"macro": macro},
+        tracking_kwargs={"db_path": tmp_path / "test.db",
+                         "artifact_dir": tmp_path / "art", "experiment": "test"},
+    )
+    run = MlflowClient().get_run(run_id)
+    assert run.data.tags["data_sha256_panel"] == file_sha256(path)
+    assert run.data.tags["data_sha256_macro"] == file_sha256(macro)
+    children = MlflowClient().search_runs(
+        [run.info.experiment_id],
+        filter_string=f"tags.`mlflow.parentRunId` = '{run_id}'",
+    )
+    assert run.data.metrics["mean_split_weekly_ic"] == pytest.approx(
+        children[0].data.metrics["mean_weekly_ic"]
+    )

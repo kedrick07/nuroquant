@@ -81,6 +81,7 @@ def run_xgb(tier, family="core", variant="main", splits=None,
         recipe=recipe,
         panel_path=panel_path,
         tracking_kwargs=tracking_kwargs,
+        data_paths={"macro": macro_path, "recipe": recipe_path} if tier == "F2" else None,
     )
 
 

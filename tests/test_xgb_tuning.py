@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 from models.transform import FoldMacroTransformer
 from models.tuning import add_macro, inner_splits
+from models import run_xgb
 
 from models.tuning import (
     RET, TARGET, XGB_GRID, XGB_SEEDS, select_xgb_config, xgb_complexity,
@@ -17,6 +18,19 @@ OUTER = np.arange(50, 450)
 
 RECIPE = {"macro_feats": ["m1", "m2"], "interactions": [["m1", "x2"]]}
 F2_FEATURES = FEATURES + ["z_m1", "z_m2", "ix_m1__x2"]
+
+
+def test_f2_runner_passes_actual_macro_and_recipe_paths(monkeypatch, tmp_path):
+    macro_path = tmp_path / "macro.parquet"
+    recipe_path = tmp_path / "recipe.json"
+    monkeypatch.setattr(run_xgb, "load_recipe", lambda path: RECIPE)
+    monkeypatch.setattr(run_xgb, "load_macro", lambda recipe, path: "macro")
+    captured = {}
+    monkeypatch.setattr(
+        run_xgb, "run_cpcv_experiment", lambda **kwargs: captured.update(kwargs)
+    )
+    run_xgb.run_xgb("F2", macro_path=macro_path, recipe_path=recipe_path)
+    assert captured["data_paths"] == {"macro": macro_path, "recipe": recipe_path}
 
 
 @pytest.fixture(scope="module")

@@ -10,7 +10,7 @@ import pandas as pd
 
 from models.cpcv import load_calendar, make_combos, make_groups, split_positions
 from models.tracking import (
-    FAMILY_COUNTS, child_run, parent_run, setup, splits_sha256,
+    FAMILY_COUNTS, child_run, file_sha256, parent_run, setup, splits_sha256,
 )
 
 PANEL_PATH = Path("data/features/panel_phase2.parquet")
@@ -110,6 +110,7 @@ def run_cpcv_experiment(
     recipe=None,
     panel_path=PANEL_PATH,
     tracking_kwargs=None,
+    data_paths=None,
 ):
     """Shared CPCV outer-loop runner with validation and MLflow logging."""
     if tier not in allowed_tiers:
@@ -125,11 +126,17 @@ def run_cpcv_experiment(
     split_indices = _validate_splits(splits, len(combos), family)
     n_stocks = int(mr.groupby("date")["ticker"].nunique().iloc[0])
     splits_hash = splits_sha256(model_pos, groups, combos, len(calendar))
+    input_hashes = {"data_sha256_panel": file_sha256(panel_path)}
+    input_hashes.update({
+        f"data_sha256_{name}": file_sha256(path)
+        for name, path in (data_paths or {}).items()
+    })
 
     setup(**(tracking_kwargs or {}))
     split_ics = []
     with parent_run(model_name, tier, variant, family,
-                    splits_hash=splits_hash, seeds=seeds) as parent:
+                    splits_hash=splits_hash, seeds=seeds,
+                    extra_tags=input_hashes) as parent:
         mlflow.log_params({
             **parent_params,
             "target": TARGET,
