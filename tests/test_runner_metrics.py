@@ -3,7 +3,10 @@ import pandas as pd
 import pytest
 from mlflow.tracking import MlflowClient
 
-from models.runner import weekly_eval_dates, rank_ic_by_date, run_cpcv_experiment
+from models.runner import (
+    F0, TARGET, RET, rank_ic_by_date, run_cpcv_experiment, validate_model_rows,
+    weekly_eval_dates,
+)
 from models.tracking import file_sha256
 
 
@@ -115,6 +118,8 @@ def test_runner_records_actual_panel_hash(tmp_path):
         "target_rank": np.tile([-0.3, 0., 0.3], len(dates)),
         "target_ret5": np.tile([-1., 0., 1.], len(dates)),
     })
+    for feature in F0:
+        panel[feature] = 0.0
     path = tmp_path / "panel.parquet"
     panel.to_parquet(path, index=False)
     macro = tmp_path / "macro.parquet"
@@ -141,3 +146,23 @@ def test_runner_records_actual_panel_hash(tmp_path):
     assert run.data.metrics["mean_split_weekly_ic"] == pytest.approx(
         children[0].data.metrics["mean_weekly_ic"]
     )
+
+
+@pytest.mark.parametrize("defect", ["nan_feature", "inf_target", "duplicate", "ticker_change"])
+def test_model_rows_reject_incomplete_or_nonfinite_input(defect):
+    dates = pd.bdate_range("2020-01-01", periods=2)
+    frame = pd.DataFrame({
+        "date": np.repeat(dates, 2), "ticker": ["A", "B", "A", "B"],
+        "feature": [0., 1., 2., 3.],
+        TARGET: [0., 1., 2., 3.], RET: [0., 1., 2., 3.],
+    })
+    if defect == "nan_feature":
+        frame.loc[0, "feature"] = np.nan
+    elif defect == "inf_target":
+        frame.loc[0, TARGET] = np.inf
+    elif defect == "duplicate":
+        frame.loc[1, "ticker"] = "A"
+    else:
+        frame.loc[3, "ticker"] = "C"
+    with pytest.raises(ValueError):
+        validate_model_rows(frame, ["feature"])

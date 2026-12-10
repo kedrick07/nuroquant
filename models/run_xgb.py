@@ -23,6 +23,8 @@ def run_xgb(tier, family="core", variant="main", splits=None,
     if tier == "F2":
         recipe = load_recipe(recipe_path)
         macro = load_macro(recipe, macro_path)
+        if not np.isfinite(macro.to_numpy()).all():
+            raise ValueError("macro data contains non-finite values")
 
         def factory():
             return FoldMacroTransformer(macro, recipe)

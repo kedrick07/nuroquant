@@ -51,6 +51,20 @@ def split_frames(panel, calendar, train_pos, test_pos):
     return tr, te
 
 
+def validate_model_rows(mr, features):
+    """Reject incomplete cross-sections and non-finite model inputs."""
+    if mr.empty or mr[["date", "ticker"]].isna().any().any():
+        raise ValueError("model rows must have dates and tickers")
+    if mr.duplicated(["date", "ticker"]).any():
+        raise ValueError("model rows contain duplicate date/ticker pairs")
+    tickers = mr.groupby("date")["ticker"].agg(frozenset)
+    if not tickers.map(lambda group: group == tickers.iloc[0]).all():
+        raise ValueError("model dates must have the same ticker universe")
+    if not np.isfinite(mr[features + [TARGET, RET]].to_numpy()).all():
+        raise ValueError("model rows contain non-finite features or targets")
+    return len(tickers.iloc[0])
+
+
 def rank_ic_by_date(df, pred="pred", y=RET):
     """Spearman correlation between predictions and realised return, per date."""
     if df["date"].isna().any() or not np.isfinite(df[[pred, y]].to_numpy()).all():
@@ -124,7 +138,8 @@ def run_cpcv_experiment(
     weekly = weekly_eval_dates(calendar, model_pos)
     features = tier_features(tier, recipe)
     split_indices = _validate_splits(splits, len(combos), family)
-    n_stocks = int(mr.groupby("date")["ticker"].nunique().iloc[0])
+    panel_features = tier_features("F1" if tier == "F2" else tier)
+    n_stocks = validate_model_rows(mr, panel_features)
     splits_hash = splits_sha256(model_pos, groups, combos, len(calendar))
     input_hashes = {"data_sha256_panel": file_sha256(panel_path)}
     input_hashes.update({

@@ -24,13 +24,27 @@ def test_f2_runner_passes_actual_macro_and_recipe_paths(monkeypatch, tmp_path):
     macro_path = tmp_path / "macro.parquet"
     recipe_path = tmp_path / "recipe.json"
     monkeypatch.setattr(run_xgb, "load_recipe", lambda path: RECIPE)
-    monkeypatch.setattr(run_xgb, "load_macro", lambda recipe, path: "macro")
+    monkeypatch.setattr(
+        run_xgb, "load_macro", lambda recipe, path: pd.DataFrame({"m1": [0.]})
+    )
     captured = {}
     monkeypatch.setattr(
         run_xgb, "run_cpcv_experiment", lambda **kwargs: captured.update(kwargs)
     )
     run_xgb.run_xgb("F2", macro_path=macro_path, recipe_path=recipe_path)
     assert captured["data_paths"] == {"macro": macro_path, "recipe": recipe_path}
+
+
+def test_f2_runner_rejects_nonfinite_raw_macro(monkeypatch):
+    monkeypatch.setattr(run_xgb, "load_recipe", lambda path: RECIPE)
+    monkeypatch.setattr(
+        run_xgb, "load_macro", lambda recipe, path: pd.DataFrame({"m1": [np.inf]})
+    )
+    def unexpected_runner(**kwargs):
+        raise AssertionError("runner must not start for invalid macro data")
+    monkeypatch.setattr(run_xgb, "run_cpcv_experiment", unexpected_runner)
+    with pytest.raises(ValueError, match="non-finite"):
+        run_xgb.run_xgb("F2")
 
 
 @pytest.fixture(scope="module")
