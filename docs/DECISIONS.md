@@ -346,3 +346,26 @@ All supersedes references below are FINISHED and have
 | xgboost_F2_main | b4e7c626d1664357b55439dbb12274c6 | -0.0069342593035971525 |
 | random_forest_F0_main | 555dad184ada4a6f96b351bf8c494a04 | 0.002887698734402228 |
 | random_forest_F1_main | b7c147e5fa9d4b609f5f1ed0f0cf0674 | -0.00650335185449531 |
+
+### 2026-12-10 — Seven-run code audit
+
+Reviewed the shared runner, tracking, CPCV, fold transformation, tuning,
+model entry points and their feature/panel construction. The panel has
+1,193 model dates with 30 tickers each, no non-finite F0/F1 features or
+primary targets, and exact agreement with five-day close returns and their
+cross-sectional ranks. The six source hashes match the Phase 2 snapshot.
+
+Added fail-closed checks for non-finite IC inputs, model rows and F2 macro
+inputs; clean-tree enforcement for core runs; and hashes for the actual
+panel and, for F2, macro and recipe inputs. No grid, seed, split, metric,
+feature or training calculation was changed. No model run was performed.
+
+The pre-registered supersedes/canonical workflow is not implemented in the
+runner or QA/export and blocks the planned reruns. CPCV can train on dates
+later than a test date; this is the frozen evaluation design, not a
+strictly chronological live simulation.
+
+One initial negative test opened the default MLflow store before the
+clean-tree check stopped it; no run was created. SQLite writes from opening
+the store were not checked. The corrected test and subsequent tests use
+temporary stores or mocks.
