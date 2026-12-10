@@ -4,6 +4,7 @@ import json
 import subprocess
 import contextlib
 import mlflow
+from datetime import datetime
 from pathlib import Path
 
 
@@ -71,8 +72,10 @@ def parent_run(model, tier, variant, family, splits_hash=None,
         raise ValueError(f"unknown trial_family {family!r}; use {list(FAMILY_COUNTS)}")
     commit, dirty = git_info()
     trial_id = f"{model}_{tier}_{variant}"
+    run_name = f"{trial_id}_{family}_{datetime.now():%Y%m%d-%H%M}"
     tags = {
         "trial_id": trial_id,
+        "run_label": run_name,
         "trial_family": family,
         "counts_toward_N": str(FAMILY_COUNTS[family]).lower(),
         "model": model, "tier": tier, "variant": variant,
@@ -82,8 +85,12 @@ def parent_run(model, tier, variant, family, splits_hash=None,
         "seeds": ",".join(map(str, seeds)),
     }
     tags.update({f"data_sha_{k}": v for k, v in data_checksums().items()})
+    for key, value in (("trial_id", trial_id), ("run_label", run_name),
+                       ("mlflow.runName", run_name)):
+        if extra_tags and key in extra_tags and extra_tags[key] != value:
+            raise ValueError(f"extra_tags cannot override {key}")
     tags.update(extra_tags or {})
-    with mlflow.start_run(run_name=trial_id) as run:
+    with mlflow.start_run(run_name=run_name) as run:
         mlflow.set_tags(tags)
         mlflow.log_artifact(str(SNAPSHOT_PATH))
         yield run
@@ -91,9 +98,14 @@ def parent_run(model, tier, variant, family, splits_hash=None,
 
 @contextlib.contextmanager
 def child_run(split_idx, combo, n_train=None, n_test=None):
-    with mlflow.start_run(run_name=f"split_{split_idx:02d}", nested=True) as run:
+    parent = mlflow.active_run()
+    if parent is None:
+        raise RuntimeError("child_run requires an active parent run")
+    run_name = f"{parent.info.run_name}_s{split_idx:02d}"
+    with mlflow.start_run(run_name=run_name, nested=True) as run:
         mlflow.set_tags({"split_idx": str(split_idx),
-                         "test_groups": "-".join(map(str, combo))})
+                         "test_groups": "-".join(map(str, combo)),
+                         "run_label": run_name})
         if n_train is not None and n_test is not None:
             mlflow.log_params({"n_train": n_train, "n_test": n_test})
         yield run

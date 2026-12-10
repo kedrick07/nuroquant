@@ -1,8 +1,10 @@
 import mlflow
 import pytest
 import numpy as np
+from datetime import datetime
 from mlflow.tracking import MlflowClient
 from models.cpcv import make_groups, make_combos
+from models import tracking as tracking_module
 from models.tracking import setup, parent_run, child_run, count_trials
 from models.tracking import SEEDS, splits_sha256
 
@@ -45,6 +47,49 @@ def test_children_and_artifact(tracking):
     assert len(kids) == 2
     assert sorted(k.data.tags["test_groups"] for k in kids) == ["0-1", "0-2"]
     assert "phase2_snapshot.json" in [a.path for a in client.list_artifacts(pid)]
+
+
+def test_parent_and_child_names_and_labels(tracking, monkeypatch):
+    class FixedDatetime(datetime):
+        calls = 0
+
+        @classmethod
+        def now(cls, tz=None):
+            cls.calls += 1
+            return cls(2026, 12, 10, 11, 45, tzinfo=tz)
+
+    monkeypatch.setattr(tracking_module, "datetime", FixedDatetime)
+    pid = run_one("xgb", "F1", "base", "core")
+    client = MlflowClient()
+    parent = client.get_run(pid)
+    name = "xgb_F1_base_core_20261210-1145"
+    assert FixedDatetime.calls == 1
+    assert parent.info.run_name == name
+    assert parent.data.tags["run_label"] == name
+    assert parent.data.tags["trial_id"] == "xgb_F1_base"
+
+    exp = mlflow.get_experiment_by_name(tracking)
+    children = client.search_runs(
+        [exp.experiment_id], filter_string=f"tags.`mlflow.parentRunId` = '{pid}'")
+    assert len(children) == 2
+    for child in children:
+        expected = f"{name}_s{int(child.data.tags['split_idx']):02d}"
+        assert child.info.run_name == expected
+        assert child.data.tags["run_label"] == expected
+
+
+@pytest.mark.parametrize("key", ["trial_id", "run_label", "mlflow.runName"])
+def test_extra_tags_cannot_override_run_identity(tracking, key):
+    with pytest.raises(ValueError, match="extra_tags cannot override"):
+        with parent_run("xgb", "F1", "base", "core", splits_hash="abc123",
+                        extra_tags={key: "wrong"}):
+            pass
+
+
+def test_child_requires_active_parent(tracking):
+    with pytest.raises(RuntimeError, match="requires an active parent"):
+        with child_run(0, (0, 1)):
+            pass
 
 
 def test_invalid_family_raises(tracking):
