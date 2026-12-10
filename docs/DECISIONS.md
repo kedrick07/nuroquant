@@ -369,3 +369,34 @@ One initial negative test opened the default MLflow store before the
 clean-tree check stopped it; no run was created. SQLite writes from opening
 the store were not checked. The corrected test and subsequent tests use
 temporary stores or mocks.
+
+
+### 2026-12-10 — Plan change: fresh MLflow store instead of canonical parents
+
+This replaces the supersedes/canonical design in the entry "Run names,
+canonical parents and reproducibility reruns" of the same date. Reason: with
+one clean store there are no duplicate parents to resolve, so no
+`supersedes` tag, `canonical` tag, selection helper or promotion script is
+needed. That unfinished work is shelved in a git stash and is not used.
+
+The old store was moved, not deleted, to
+`~/nuroquant_backups/legacy_store_20261210_1133/` (`mlflow.db` SHA-256
+`d196b2cb2575da8b9b4828d6cf1e90a5700881f45107cd3a638a4f2a2a8730ef`, plus
+`mlruns/`). It is the record of all earlier runs, and every earlier run ID
+cited in this log refers to that archive.
+
+All seven core trials (Ridge F0/F1, XGBoost F0/F1/F2, RF F0/F1) are rerun
+into a new `mlflow.db` on code revisions that carry the readable run names
+(`9951dd8`) and the audit guards (clean tree for core runs, input hashes,
+non-finite checks). Parents get a timestamped readable name, children are
+named from the parent with a split suffix, and a matching `run_label` tag
+is set; `trial_id` is unchanged. The trial counter N is rebuilt from the
+new store. The grid, seeds, splits and metrics are unchanged.
+
+Matching the old parent means is no longer a gate; the baselines in the
+entry above are kept for reference only. A Ridge F0 split-18
+smoke run completed in the new store (parent and child both FINISHED). An
+XGBoost F0 split-18 smoke run is planned before the core queue. Each rerun is verified from MLflow:
+FINISHED parent, 28 FINISHED children, expected feature count,
+`git_dirty` false, splits hash and seeds, and parent mean equal to the child
+mean.

@@ -46,9 +46,8 @@ python -m models.phase3_qa                     # core-run completeness check
 Phase 2 feature scripts run in order `features/00` to `features/12` (see `docs/archive/SETUP.md`). Do not re-run `features/02_make_label_sample.py` after labeling.
 
 Core runs require a clean git tree. Parents record the actual panel SHA-256;
-XGBoost F2 also records the macro and recipe SHA-256. The seven planned
-reruns are blocked until the pre-registered supersedes/canonical workflow is
-implemented and verified; see `docs/DECISIONS.md`.
+XGBoost F2 also records the macro and recipe SHA-256. The seven core trials
+are rerun into a fresh MLflow store; see `docs/DECISIONS.md` (2026-12-10).
 
 ## Layout
 `fetch_and_validate/` Phase 1 pipeline, `features/` Phase 2 scripts and `config.py`, `models/` Phase 3 code, `tests/` pytest, `results/` small tracked outputs, `docs/` project documents, `.github/` Copilot instructions, agents and PR template.
