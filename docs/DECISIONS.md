@@ -281,3 +281,68 @@ If RF feature importance is needed, refit the model from the logged config
 and fixed seeds. RF_GRID, RF_FIXED, seeds, tie rule, tuning, and predictions
 are unchanged. models/runner.py is unchanged.
 
+### 2026-12-10 — Run names, canonical parents and reproducibility reruns
+
+Pre-register a tracking and selection change before implementation or reruns.
+Future parent run names use `{model}_{tier}_{variant}_{family}_{YYYYMMDD-HHMM}`;
+child names use `{parent_name}_s{split_idx:02d}`. A `run_label` tag repeats
+the name. Existing run IDs and `trial_id = {model}_{tier}_{variant}` remain
+unchanged; each new run still gets its own MLflow ID.
+
+Rerun Ridge F0/F1, XGBoost F0/F1/F2 and Random Forest F0/F1 on one clean,
+committed code revision. These reruns retain the existing trial IDs. N counts
+distinct `trial_id` values among FINISHED runs with `counts_toward_N=true`;
+reruns of these seven trials therefore do not increase N. The grid, seeds,
+splits, splits hash and metric remain pinned.
+
+New rerun parents carry `supersedes=<old_run_id>`. Reject a missing
+`supersedes` run or a different trial ID before creating a new parent.
+Only after verification may a new parent be tagged `canonical=true`. For a
+trial, QA and export select its one FINISHED, counting canonical parent; more
+than one is an error. If none exists, require exactly one FINISHED counting
+parent. A canonical parent's `supersedes` must exist and have the same trial
+ID. Match children only to the selected parent. Keep all old runs and their
+tags and metrics unchanged, including failed, stale and duplicate runs.
+
+The RF F0 reference is `555dad184ada4a6f96b351bf8c494a04`; its FINISHED
+duplicate `208d5df5fef74bada23f359b3e7010a8` remains in MLflow without new tags.
+The RF F1 reference is `b7c147e5fa9d4b609f5f1ed0f0cf0674`. FINISHED duplicate
+`9acdf29a510443f48c40a10d818a896b` also remains in MLflow without new tags.
+Both RF F1 parents have mean split weekly IC -0.00650335185449531 (delta 0.0), 28
+FINISHED children, 18 features, `git_dirty=false`, splits hash prefix
+`b53636f3906a` and seeds 42, 43, 44; each parent's mean equals its child mean.
+
+Before promotion, verify 28 FINISHED children, a clean tree and the expected
+commit, splits hash, seeds, feature count and parent/child mean agreement.
+Each rerun's mean split weekly IC must match its reference within 1e-12; RF
+F1 must match both old parents within 1e-12. Split 18 must exactly match
+XGBoost F0 0.006384872080088987 and Ridge F0 -0.018969225064886897. Stop
+the queue on any difference or failed check; do not promote the affected run.
+Investigate and record the discrepancy before proceeding.
+
+A read-only run index may map readable names to IDs and statuses without
+changing the MLflow store; defer it to R5 if it threatens the schedule.
+No existing run is renamed, tagged, deleted or otherwise changed.
+
+The pre-change backups in `~/nuroquant_backups` have names containing
+`20261209_2322`. Their observed file modification times are 2026-12-09
+23:26:57 +0800 for `mlflow_20261209_2322.db` and 2026-12-09 23:29:00 +0800
+for `mlruns_20261209_2322.tar.gz`; the observed dates do not support a
+2026-12-10 backup date. SQLite `PRAGMA integrity_check` returned `ok` for the
+database backup. SHA-256: database
+`5b73679ebd96a99db15d9ada4417f91d4bc6a6e127cc70044b8141e7afa1efe6`;
+artifact archive
+`79a899925a76636ae30cc0601d31a00f4dd16e9cb40c902278780cc40150a707`.
+
+All supersedes references below are FINISHED and have
+`counts_toward_N=true`. IC is the stored parent mean split weekly IC.
+
+| trial_id | Reference run ID | Mean split weekly IC |
+|---|---|---:|
+| ridge_F0_main | 8054a55e618243589403b90f947af2ae | -0.019028446996528288 |
+| ridge_F1_main | 34814df7be4449919f7043cfaae61043 | -0.017710486317413034 |
+| xgboost_F0_main | 1189c981849d4e3d9afaccfb7c41dd69 | 0.004552924467236037 |
+| xgboost_F1_main | dd5d972181c0482b99a5f329229fbd4b | -0.003974602974129282 |
+| xgboost_F2_main | b4e7c626d1664357b55439dbb12274c6 | -0.0069342593035971525 |
+| random_forest_F0_main | 555dad184ada4a6f96b351bf8c494a04 | 0.002887698734402228 |
+| random_forest_F1_main | b7c147e5fa9d4b609f5f1ed0f0cf0674 | -0.00650335185449531 |
