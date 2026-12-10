@@ -88,3 +88,17 @@ def test_rank_ic_preserves_undefined_constant_prediction():
         actual = rank_ic_by_date(frame)
 
     assert pd.isna(actual.iloc[0])
+
+
+@pytest.mark.parametrize("column,value", [
+    ("target_ret5", np.nan), ("target_ret5", np.inf), ("pred", np.nan),
+])
+def test_rank_ic_rejects_nonfinite_inputs(column, value):
+    frame = pd.DataFrame({
+        "date": pd.to_datetime(["2020-01-02"] * 4),
+        "target_ret5": [1., 2., 3., 4.],
+        "pred": [1., 2., 3., 4.],
+    })
+    frame.loc[0, column] = value
+    with pytest.raises(ValueError, match="non-finite"):
+        rank_ic_by_date(frame)

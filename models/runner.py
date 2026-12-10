@@ -53,6 +53,8 @@ def split_frames(panel, calendar, train_pos, test_pos):
 
 def rank_ic_by_date(df, pred="pred", y=RET):
     """Spearman correlation between predictions and realised return, per date."""
+    if df["date"].isna().any() or not np.isfinite(df[[pred, y]].to_numpy()).all():
+        raise ValueError("rank IC inputs contain missing dates or non-finite values")
     out = {}
     for d, g in df.groupby("date"):
         out[d] = g[pred].rank().corr(g[y].rank())
