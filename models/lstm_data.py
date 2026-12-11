@@ -18,6 +18,8 @@ def _validate_panel(panel, tier):
 
     frame = panel.copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="raise")
+    if frame["date"].isna().any():
+        raise ValueError("panel contains a missing date")
     if frame.duplicated(["date", "ticker"]).any():
         raise ValueError("panel contains duplicate (date, ticker) rows")
     if frame["ticker"].isna().any():

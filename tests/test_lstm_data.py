@@ -96,3 +96,11 @@ def test_non_finite_feature_values_are_rejected():
 
     with pytest.raises(ValueError, match="non-finite feature value"):
         make_date_batches(panel, "F0", lookback=20)
+
+
+def test_missing_dates_are_rejected_before_window_indexing():
+    panel = synthetic_panel()
+    panel.loc[0, "date"] = pd.NaT
+
+    with pytest.raises(ValueError, match="missing date"):
+        make_date_batches(panel, "F0", lookback=20)
