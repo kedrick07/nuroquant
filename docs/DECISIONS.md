@@ -400,3 +400,30 @@ XGBoost F0 split-18 smoke run is planned before the core queue. Each rerun is ve
 FINISHED parent, 28 FINISHED children, expected feature count,
 `git_dirty` false, splits hash and seeds, and parent mean equal to the child
 mean.
+
+
+### 2026-12-11 — Seven core trials rerun in the fresh store
+
+Run on commit `cda53d3` (clean tree, `git_dirty` false) in a new
+`mlflow.db`. An earlier attempt was interrupted with Ctrl+C and its store
+moved to `~/nuroquant_backups/aborted_core_20261211_1336/`; none of its runs
+are used. Grid, seeds, splits, purge/embargo and metrics are unchanged.
+
+| Parent | mean_split_weekly_ic |
+|---|---|
+| ridge_F0_main_core_20261211-1338 | -0.019028446996528288 |
+| ridge_F1_main_core_20261211-1338 | -0.017710486317413034 |
+| xgboost_F0_main_core_20261211-1339 | 0.004552924467236037 |
+| xgboost_F1_main_core_20261211-1359 | -0.003974602974129282 |
+| xgboost_F2_main_core_20261211-1409 | -0.0069342593035971525 |
+| random_forest_F0_main_core_20261211-1419 | 0.002887698734402228 |
+| random_forest_F1_main_core_20261211-1433 | -0.00650335185449531 |
+
+Verified from MLflow: all seven parents FINISHED with 28 of 28 FINISHED
+children, `git_dirty` false, and each parent mean equal to the mean of its
+children (to float precision). Seeds are `42,43,44` for XGBoost and Random
+Forest and empty for Ridge. Feature counts are 12 (F0), 18 (F1) and 36 (F2);
+all runs use 28 splits and 4 inner folds. Panel, data-snapshot and splits
+SHA-256 hashes are recorded as tags. The trial counter N is 7. These are
+descriptive results from one run per trial, not evidence of predictive
+skill.

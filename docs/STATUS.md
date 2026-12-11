@@ -16,8 +16,8 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: rerun the seven core trials into the fresh MLflow store (legacy store archived 2026-12-10), verifying each from MLflow; see the 2026-12-10 plan-change entry in `docs/DECISIONS.md`.
-- As of 2026-12-04, trial counter N = 5 (Ridge F0/F1, XGBoost F0/F1/F2). Parents: 8054a55e618243589403b90f947af2ae, 34814df7be4449919f7043cfaae61043, 1189c981849d4e3d9afaccfb7c41dd69, dd5d972181c0482b99a5f329229fbd4b, b4e7c626d1664357b55439dbb12274c6. Later RF reference runs are recorded in the Decision Log; the current tracker N was not checked in this audit.
+- Next action: seven core trials rerun and verified in the fresh store (2026-12-11, commit `cda53d3`); decide the next Phase 3 steps (LSTM, robustness) from the plan.
+- As of 2026-12-11, trial counter N = 7 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1, each `*_main_core_<timestamp>`. Parent run names and means are in the 2026-12-11 Decision Log entry. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934.
 - Code on `dev`: 0503311 (weekly coverage fix), 46a4f3b (shared runner refactor, agent-written, verified 2026-12-03), 51bd747 (XGBoost F2 per-fold macro transformer). Core runs: Ridge 9fd7e04, XGBoost F0/F1 36de277, XGBoost F2 db15f57. `main` = 97729b7. Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
 - Tests: 103 pass (2026-12-10; one MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
