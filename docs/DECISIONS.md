@@ -427,3 +427,42 @@ all runs use 28 splits and 4 inner folds. Panel, data-snapshot and splits
 SHA-256 hashes are recorded as tags. The trial counter N is 7. These are
 descriptive results from one run per trial, not evidence of predictive
 skill.
+
+### 2026-12-18 — LSTM implementation choices (approved)
+
+Implement only the frozen LSTM F0/F1 protocol: 20-day date-batched windows;
+hidden size `{32, 64}` × layers `{1, 2}` × output dropout `{0.2, 0.4}` (8
+configs); AdamW with fixed learning rate `0.001` and weight decay `0.01`;
+MSE on `target_rank`; maximum 50 epochs and patience 5. Dropout is applied
+to the final LSTM output before its linear layer, including one-layer
+models; `nn.LSTM`'s own dropout is unused.
+
+For each fit, reserve the latest approximately 15% of its eligible training
+dates for early stopping and exclude the five trading dates immediately
+before that slice from optimizer training. Do not use outer test dates in
+any fit. Inner validation folds are used only to score candidates. The
+three outer-training refits use the same tail-slice and early-stopping rule;
+their test predictions are averaged. Use one complete date (all 30 stocks)
+per optimizer step. Use the existing normalized F0/F1 inputs without extra
+scaling.
+
+Use the two inner purged folds, CPCV `N=8, k=2`, purge 5 and embargo 20,
+weekly rank IC, and the full 8-config grid with the same search budget for
+F0 and F1. Average each config's inner weekly rank IC across folds and seeds.
+Treat scores within `1e-12` as ties and prefer fewer layers, then smaller
+hidden size, then higher output dropout. Use seeds `(42, 43, 44)` from
+`models/tracking.py`; seed Python, NumPy and torch, enable deterministic
+cuDNN and disable benchmarking. Require CUDA by default and fail clearly if
+it is unavailable; permit explicit device injection for unit tests. Do not
+use DataLoader workers.
+
+The model label is `lstm`, variant `main`; the resulting trial IDs are
+`lstm_F0_main` and `lstm_F1_main`. Leave tracking code unchanged. Record the
+grid, seeds, device, torch version, epochs used, and individual fit times.
+Count core trials only toward N and record per-fit timing.
+
+Fit-count assumptions per tier: each of 28 outer splits runs
+`8 configs × 2 inner folds × 3 seeds = 48` tuning fits and 3 final seed
+refits, or 51 fits per split. This is 1,428 fits per tier and 2,856 across
+F0/F1. Tuning fits do not add to N; each core tier adds one `trial_id`.
+No experiment or timing run is authorized by this entry.

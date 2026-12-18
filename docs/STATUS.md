@@ -16,7 +16,7 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: resolve and log the LSTM implementation decisions before writing the model or running it; seven core trials were rerun and verified in the fresh store (2026-12-11, commit `cda53d3`).
+- Next action: complete the LSTM unit-test gate, then hand off the one-fit timing and budget gate to Kedrick; seven core trials were rerun and verified in the fresh store (2026-12-11, commit `cda53d3`).
 - As of 2026-12-11, trial counter N = 7 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1, each `*_main_core_<timestamp>`. Parent run names and means are in the 2026-12-11 Decision Log entry. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934.
 - Branches before this status edit: `dev` = a9f685f; current work is on `feat/run-names`. All seven fresh-store core reruns used `cda53d3`; the earlier model-specific run commits describe legacy-store runs. `origin/main` = 97729b7 (local `main` is behind). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
@@ -57,7 +57,7 @@ Single place for current state. Update after every major change. The checklist i
 - [ ] Results logged 2026-12-11; record any grid-edge note and back up the fresh MLflow store
 
 **R3 LSTM F0/F1**
-- [ ] **Decisions gate — user decides; Copilot drafts:** all open implementation choices, the frozen grid, fit-count assumptions and equal tier budgets are approved and logged before implementation or runs; no frozen design change without a new trial.
+- [x] **Decisions gate — user decides; Copilot drafts:** all open implementation choices, the frozen grid, fit-count assumptions and equal tier budgets are approved and logged before implementation or runs; no frozen design change without a new trial.
 - [ ] **Model and runner — Copilot:** model, two-fold tuning and runner implement the logged choices; integrate the existing date-batched windows and the agreed F0/F1 normalization without leakage.
 - [ ] **Unit tests — Copilot:** tests pass for windows, boundaries and leakage, tuning, early stopping, seeds, tracking and both tiers; use temporary tracking stores.
 - [ ] **Time one fit — user:** time a representative fit on the RTX 4050 and project all agreed fits and overhead against the ~1 GPU-day cap; record assumptions and measurement.
