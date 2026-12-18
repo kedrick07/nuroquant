@@ -58,7 +58,7 @@ Single place for current state. Update after every major change. The checklist i
 
 **R3 LSTM F0/F1**
 - [x] **Decisions gate — user decides; Copilot drafts:** all open implementation choices, the frozen grid, fit-count assumptions and equal tier budgets are approved and logged before implementation or runs; no frozen design change without a new trial.
-- [ ] **Model and runner — Copilot:** model, two-fold tuning and runner implement the logged choices; integrate the existing date-batched windows and the agreed F0/F1 normalization without leakage.
+- [x] **Model and runner — Copilot:** model, two-fold tuning and runner implement the logged choices; integrate the existing date-batched windows and the agreed F0/F1 normalization without leakage.
 - [ ] **Unit tests — Copilot:** tests pass for windows, boundaries and leakage, tuning, early stopping, seeds, tracking and both tiers; use temporary tracking stores.
 - [ ] **Time one fit — user:** time a representative fit on the RTX 4050 and project all agreed fits and overhead against the ~1 GPU-day cap; record assumptions and measurement.
 - [ ] **Budget gate — user decides; Copilot drafts:** if the projection is over cap, stop and approve and log any grid reduction as a new trial before implementation or runs, then update and retest the plan; otherwise record that the frozen grid fits the budget. Keep tier budgets identical.

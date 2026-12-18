@@ -9,6 +9,10 @@ from sklearn.linear_model import Ridge
 from xgboost import XGBRegressor
 
 from models.cpcv import split_positions
+from models.lstm import fit_lstm, predict_lstm
+from models.lstm_data import (
+    blocked_positions, select_date_batches, split_early_stopping_batches,
+)
 from models.runner import RET, TARGET, rank_ic_by_date
 from models.tracking import SEEDS
 
@@ -41,6 +45,21 @@ XGB_SEEDS = SEEDS
 XGB_GRID = [
     {"max_depth": d, "n_estimators": n, "min_child_weight": w}
     for d, n, w in product((2, 3), (100, 300), (50, 200))
+]
+LSTM_FIXED = {
+    "lookback": 20,
+    "learning_rate": 0.001,
+    "weight_decay": 0.01,
+    "max_epochs": 50,
+    "patience": 5,
+    "early_stopping_fraction": 0.15,
+    "early_stopping_purge": 5,
+    "inner_folds": 2,
+}
+LSTM_SEEDS = SEEDS
+LSTM_GRID = [
+    {"hidden_size": hidden, "num_layers": layers, "dropout": dropout}
+    for hidden, layers, dropout in product((32, 64), (1, 2), (0.2, 0.4))
 ]
 
 
@@ -227,3 +246,112 @@ def select_xgb_config(mr, calendar, outer_train_pos, features,
     tied = valid.index[valid >= valid.max() - 1e-12]
     best = min(tied, key=lambda i: xgb_complexity(grid[i]))
     return grid[best], mean_ic
+
+
+def lstm_config_name(config):
+    dropout = str(config["dropout"]).replace(".", "p")
+    return (
+        f"h{config['hidden_size']}_l{config['num_layers']}_"
+        f"dropout{dropout}"
+    )
+
+
+def lstm_complexity(config):
+    """Prefer fewer layers, smaller hidden state, then stronger dropout."""
+    return (
+        config["num_layers"],
+        config["hidden_size"],
+        -config["dropout"],
+    )
+
+
+def _lstm_scored_frame(predictions, batches, mr, weekly_dates):
+    dates = pd.DatetimeIndex(batches["dates"])
+    weekly_dates = pd.DatetimeIndex(weekly_dates)
+    selected = np.flatnonzero(dates.isin(weekly_dates))
+    if not len(selected):
+        return pd.DataFrame(columns=["date", "pred", RET])
+
+    tickers = batches["tickers"]
+    target = (
+        mr.set_index(["date", "ticker"])[RET]
+        .reindex(pd.MultiIndex.from_product(
+            [dates[selected], tickers], names=["date", "ticker"]
+        ))
+        .to_numpy()
+        .reshape(len(selected), len(tickers))
+    )
+    return pd.DataFrame({
+        "date": np.repeat(dates[selected].to_numpy(), len(tickers)),
+        "pred": predictions[selected].reshape(-1),
+        RET: target.reshape(-1),
+    })
+
+
+def select_lstm_config(
+    batches,
+    mr,
+    calendar,
+    outer_train_pos,
+    weekly_dates,
+    grid=LSTM_GRID,
+    seeds=LSTM_SEEDS,
+    device=None,
+):
+    """Select an LSTM config by two-fold weekly rank IC and three seeds."""
+    rows = []
+    fit_records = []
+    folds = inner_splits(
+        outer_train_pos,
+        len(calendar),
+        n_splits=LSTM_FIXED["inner_folds"],
+        horizon=5,
+        embargo=20,
+    )
+    for fold_id, (train_pos, valid_pos) in enumerate(folds):
+        inner_blocked = blocked_positions(
+            len(calendar), valid_pos, horizon=5, embargo=20
+        )
+        inner_train = select_date_batches(
+            batches, calendar, train_pos, blocked=inner_blocked
+        )
+        early_train, early_valid = split_early_stopping_batches(
+            inner_train,
+            calendar,
+            fraction=LSTM_FIXED["early_stopping_fraction"],
+            purge=LSTM_FIXED["early_stopping_purge"],
+        )
+        inner_valid = select_date_batches(batches, calendar, valid_pos)
+
+        for config_idx, config in enumerate(grid):
+            for seed in seeds:
+                model, fit_info = fit_lstm(
+                    early_train,
+                    early_valid,
+                    config,
+                    seed,
+                    device=device,
+                    max_epochs=LSTM_FIXED["max_epochs"],
+                    patience=LSTM_FIXED["patience"],
+                )
+                predictions = predict_lstm(model, inner_valid, device=device)
+                scored = _lstm_scored_frame(
+                    predictions, inner_valid, mr, weekly_dates
+                )
+                rows.append({
+                    "fold": fold_id,
+                    "config": config_idx,
+                    "seed": seed,
+                    "ic": _fold_mean_ic(scored),
+                })
+                fit_records.append({
+                    "fold": fold_id,
+                    "config": config_idx,
+                    "seed": seed,
+                    **fit_info,
+                })
+
+    mean_ic, valid = _aggregate_ic(rows, "config")
+    tied = valid.index[valid >= valid.max() - 1e-12]
+    best_idx = min(tied, key=lambda idx: lstm_complexity(grid[idx]))
+    return dict(grid[best_idx]), mean_ic, fit_records
