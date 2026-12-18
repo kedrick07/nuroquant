@@ -466,3 +466,20 @@ Fit-count assumptions per tier: each of 28 outer splits runs
 refits, or 51 fits per split. This is 1,428 fits per tier and 2,856 across
 F0/F1. Tuning fits do not add to N; each core tier adds one `trial_id`.
 No experiment or timing run is authorized by this entry.
+
+### 2026-12-18 — LSTM timing and budget gate
+
+Single fits on real data took 6.748 s (F0, grid index 0), 6.272 s
+(F1, index 0) and 4.629 s (F0, index 7). Cost is driven by the number
+of early-stopping epochs, not config size.
+
+Two-split smoke dry runs on splits 0 and 1 took 252 s for F0
+(`lstm_F0_dry_smoke_20261218-2114`) and 247 s for F1
+(`lstm_F1_dry_smoke_20261218-2119`). Extrapolating from two to 28
+splits and allowing for variation and overhead projects about 1 to 1.2
+hours per tier, below the ~1 GPU-day cap. The budget gate passed; retain
+the full 8-config grid with identical tier budgets.
+
+An interrupted 19-second launch left a FAILED duplicate of the F0 smoke
+run with the same minute-resolution name; it is ignorable and retained.
+Smoke runs have `counts_toward_N=false` and do not consume trial slots.
