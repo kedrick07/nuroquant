@@ -3,7 +3,10 @@ import pandas as pd
 import pytest
 
 from models.cpcv import make_groups, split_positions
-from models.lstm_data import MIN_INPUT_DATE, make_date_batches, make_training_batches
+from models.lstm_data import (
+    MIN_INPUT_DATE, blocked_positions, make_date_batches, make_training_batches,
+    select_date_batches, split_early_stopping_batches,
+)
 from models.runner import tier_features
 
 
@@ -96,6 +99,47 @@ def test_non_finite_feature_values_are_rejected():
 
     with pytest.raises(ValueError, match="non-finite feature value"):
         make_date_batches(panel, "F0", lookback=20)
+
+
+def test_early_stopping_slice_has_five_trading_day_gap():
+    panel = synthetic_panel()
+    calendar = pd.DatetimeIndex(sorted(panel["date"].unique()))
+    model_pos = np.flatnonzero(
+        panel.groupby("date")["model_row"].first().sort_index().to_numpy(dtype=bool)
+    )
+    batches = make_date_batches(panel, "F0", lookback=20)
+
+    fit, validation = split_early_stopping_batches(
+        batches, calendar, fraction=0.15, purge=5
+    )
+
+    expected_validation_count = int(np.ceil(len(batches["dates"]) * 0.15))
+    assert len(validation["dates"]) == expected_validation_count
+    assert validation["dates"][0] == batches["dates"][-expected_validation_count]
+    fit_positions = calendar.get_indexer(fit["dates"])
+    validation_start = calendar.get_loc(validation["dates"][0])
+    assert fit_positions.max() < validation_start - 5
+    assert not set(fit["dates"]).intersection(validation["dates"])
+    assert model_pos[-1] == calendar.get_loc(batches["dates"][-1])
+
+
+def test_selected_windows_cannot_touch_blocked_test_zone():
+    panel = synthetic_panel()
+    calendar = pd.DatetimeIndex(sorted(panel["date"].unique()))
+    batches = make_date_batches(panel, "F0", lookback=20)
+    test_positions = np.array([100])
+    blocked = blocked_positions(len(calendar), test_positions, 5, 20)
+    candidates = np.arange(60, 110)
+
+    selected = select_date_batches(
+        batches, calendar, candidates, blocked=blocked
+    )
+
+    window_positions = calendar.get_indexer(
+        pd.DatetimeIndex(selected["window_dates"].reshape(-1))
+    ).reshape(selected["window_dates"].shape)
+    assert not blocked[window_positions].any()
+    assert not selected["dates"].isin(calendar[test_positions]).any()
 
 
 def test_missing_dates_are_rejected_before_window_indexing():

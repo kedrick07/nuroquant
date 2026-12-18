@@ -16,11 +16,11 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: complete the LSTM unit-test gate, then hand off the one-fit timing and budget gate to Kedrick; seven core trials were rerun and verified in the fresh store (2026-12-11, commit `cda53d3`).
+- Next action: Kedrick times one representative LSTM fit and completes the budget gate before any dry run; seven core trials were rerun and verified in the fresh store (2026-12-11, commit `cda53d3`).
 - As of 2026-12-11, trial counter N = 7 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1, each `*_main_core_<timestamp>`. Parent run names and means are in the 2026-12-11 Decision Log entry. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934.
 - Branches before this status edit: `dev` = a9f685f; current work is on `feat/run-names`. All seven fresh-store core reruns used `cda53d3`; the earlier model-specific run commits describe legacy-store runs. `origin/main` = 97729b7 (local `main` is behind). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
-- Tests: 103 pass (2026-12-10; one MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
+- Tests: 117 pass (2026-12-18; one existing MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
 - Backups: `data/`; the legacy MLflow store was moved to `~/nuroquant_backups/legacy_store_20261210_1133/` (database sha256 d196b2cb2575da8b9b4828d6cf1e90a5700881f45107cd3a638a4f2a2a8730ef, plus `mlruns/`). A backup of the fresh store is not recorded in the Decision Log.
 - Environment: Fedora, Python 3.14.10, mlflow 3.17.1, xgboost 3.4.1, RTX 4050 6.1 GB VRAM. No LSTM calendar deadline (logged 2026-10-20).
 
@@ -59,7 +59,7 @@ Single place for current state. Update after every major change. The checklist i
 **R3 LSTM F0/F1**
 - [x] **Decisions gate — user decides; Copilot drafts:** all open implementation choices, the frozen grid, fit-count assumptions and equal tier budgets are approved and logged before implementation or runs; no frozen design change without a new trial.
 - [x] **Model and runner — Copilot:** model, two-fold tuning and runner implement the logged choices; integrate the existing date-batched windows and the agreed F0/F1 normalization without leakage.
-- [ ] **Unit tests — Copilot:** tests pass for windows, boundaries and leakage, tuning, early stopping, seeds, tracking and both tiers; use temporary tracking stores.
+- [x] **Unit tests — Copilot:** tests pass for windows, boundaries and leakage, tuning, early stopping, seeds, tracking and both tiers; use temporary tracking stores.
 - [ ] **Time one fit — user:** time a representative fit on the RTX 4050 and project all agreed fits and overhead against the ~1 GPU-day cap; record assumptions and measurement.
 - [ ] **Budget gate — user decides; Copilot drafts:** if the projection is over cap, stop and approve and log any grid reduction as a new trial before implementation or runs, then update and retest the plan; otherwise record that the frozen grid fits the budget. Keep tier budgets identical.
 - [ ] **Dry run — user:** both tiers complete two splits with finite predictions and expected tracking, split and seed metadata; no dry run counts toward N.
