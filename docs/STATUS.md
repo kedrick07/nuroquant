@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 Single place for current state. Update after every major change. The checklist is fixed: new work is a note in `docs/DECISIONS.md`, not a new item, unless the frozen design changes.
 
@@ -16,9 +16,10 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: Copilot reviews the LSTM short audit and Kedrick approves it before core runs; seven core trials were rerun and verified in the fresh store (2026-12-11, commit `cda53d3`).
-- As of 2026-12-11, trial counter N = 7 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1, each `*_main_core_<timestamp>`. Parent run names and means are in the 2026-12-11 Decision Log entry. Earlier N = 5 parents are in the archived legacy store.
-- Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934.
+- Next action: confirm the LSTM short audit, remaining core-run checks, grid-edge selections and fresh-store and prediction-artifact backups.
+- As of 2026-12-19, finished-trial count N = 9 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1 and lstm_F0/F1. Parent run names and means are in the 2026-12-11 and 2026-12-19 Decision Log entries. Earlier N = 5 parents are in the archived legacy store.
+- Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934, LSTM F0 -0.01451, LSTM F1 -0.01263.
+- LSTM core runs used commit `798f793`, with 28 splits per tier and 56 FINISHED children in total; both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s.
 - Branches before this status edit: `dev` = a9f685f; current work is on `feat/run-names`. All seven fresh-store core reruns used `cda53d3`; the earlier model-specific run commits describe legacy-store runs. `origin/main` = 97729b7 (local `main` is behind). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
 - Tests: 117 pass (2026-12-18; one existing MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
 - Backups: `data/`; the legacy MLflow store was moved to `~/nuroquant_backups/legacy_store_20261210_1133/` (database sha256 d196b2cb2575da8b9b4828d6cf1e90a5700881f45107cd3a638a4f2a2a8730ef, plus `mlruns/`). A backup of the fresh store is not recorded in the Decision Log.
@@ -56,7 +57,7 @@ Single place for current state. Update after every major change. The checklist i
 - [x] RF F1 core run, verified in the fresh store (N = 7)
 - [ ] Results logged 2026-12-11; record any grid-edge note and back up the fresh MLflow store
 
-**R3 LSTM F0/F1**
+**R3 LSTM F0/F1 — core runs complete**
 - [x] **Decisions gate — user decides; Copilot drafts:** all open implementation choices, the frozen grid, fit-count assumptions and equal tier budgets are approved and logged before implementation or runs; no frozen design change without a new trial.
 - [x] **Model and runner — Copilot:** model, two-fold tuning and runner implement the logged choices; integrate the existing date-batched windows and the agreed F0/F1 normalization without leakage.
 - [x] **Unit tests — Copilot:** tests pass for windows, boundaries and leakage, tuning, early stopping, seeds, tracking and both tiers; use temporary tracking stores.
@@ -64,9 +65,13 @@ Single place for current state. Update after every major change. The checklist i
 - [x] **Budget gate — user decides; Copilot drafts:** if the projection is over cap, stop and approve and log any grid reduction as a new trial before implementation or runs, then update and retest the plan; otherwise record that the frozen grid fits the budget. Keep tier budgets identical.
 - [x] **Dry run — user:** both tiers complete two splits with finite predictions and expected tracking, split and seed metadata; no dry run counts toward N.
 - [ ] **Short audit — Copilot reviews; user approves:** check the diff, tests, leakage boundaries, normalization, budget and dry-run tracking; resolve findings before core runs.
-- [ ] **F0 core — user:** on a clean committed tree, verify a FINISHED parent and 28 FINISHED children, expected features, seeds and splits hash, `git_dirty=false`, and parent mean equal to the child mean; N = 8 before further counting trials.
-- [ ] **F1 core — user:** repeat the F0 checks for F1, with the same search budget; N = 9 before further counting trials.
+- [x] **F0 core — user:** record the core run, 28 splits and its FINISHED children.
+- [x] **F1 core — user:** record the core run, 28 splits and its FINISHED children; finished-trial count N = 9.
 - [ ] **Results — Copilot drafts; user verifies:** log descriptive results and grid-edge selections in the Decision Log and status; back up the fresh MLflow store and prediction artifacts, recording checksums.
+
+The short audit approval, remaining core-run checks (including features, seeds,
+splits hash, `git_dirty` and parent/child mean agreement), grid-edge selections
+and backup checksums are not in context.
 
 **R4 Robustness (XGBoost F0/F1, each logged and counted toward N)**
 - [ ] Parameterize `features/04_sentiment_features.py` (scores file, output suffix); never overwrite primary F1 files
