@@ -494,3 +494,29 @@ Smoke runs have `counts_toward_N=false` and do not consume trial slots.
 Both runs used commit `798f793`, with 28 splits per tier and 56 FINISHED
 children in total. Both have `counts_toward_N=true`; the finished-trial
 count is 9. These results are descriptive.
+
+### 2026-12-19 — LSTM verification, grid selections and fresh-store backup
+
+The short audit is complete. For each tier, the parent and child mean split
+weekly IC agree to about `1e-17`: F0 -0.014512 and F1 -0.012629 (rounded).
+Each tier has 28 FINISHED children, 56 in total. F0 has `n_features=12` and
+F1 `n_features=18`; both use seeds 42, 43 and 44, device `cuda`,
+`git_dirty=false` and a splits hash beginning `b53636f3`. The finished-trial
+count is N = 9. These results are descriptive, not a Phase 4 hypothesis test.
+
+Grid selections counted from the printed split lines:
+
+| Tier | Hidden 32/64 | Layers 1/2 | Dropout 0.2/0.4 | Smallest config | Largest config |
+|---|---:|---:|---:|---:|---:|
+| F0 | 18/10 | 12/16 | 11/17 | 4 | 1 |
+| F1 | 11/17 | 11/17 | 16/12 | 7 | 5 |
+
+The grid is unchanged; widening it requires a new logged trial. The Random
+Forest two-split dry run was not run; its core runs were verified instead.
+Random Forest grid-edge selections are not in context.
+
+Fresh-store backup: `~/nuroquant_backups/fresh_store_20261219/`. The
+`mlflow.db` SHA-256 is
+`3a2f66feb18fe6f390c9ae86eb109e5725e5a06b9990659d3ef776670854c24d`.
+The backup also includes `mlruns/`, which holds the prediction artifacts.
+Individual artifact checksums are not in context.
