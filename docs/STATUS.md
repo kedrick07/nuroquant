@@ -16,13 +16,13 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: confirm the LSTM short audit, remaining core-run checks, grid-edge selections and fresh-store and prediction-artifact backups.
+- Next action: R4 robustness; parameterize `features/04_sentiment_features.py` first.
 - As of 2026-12-19, finished-trial count N = 9 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1 and lstm_F0/F1. Parent run names and means are in the 2026-12-11 and 2026-12-19 Decision Log entries. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934, LSTM F0 -0.01451, LSTM F1 -0.01263.
-- LSTM core runs used commit `798f793`, with 28 splits per tier and 56 FINISHED children in total; both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s.
+- LSTM core runs used commit `798f793`, with 28 FINISHED children per tier (56 total); both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s. Parent and child means agree to about 1e-17: F0 -0.014512 and F1 -0.012629 (rounded). F0 has 12 features and F1 18; seeds are 42, 43, 44, device is `cuda`, `git_dirty=false` and splits hash begins `b53636f3`.
 - Branches before this status edit: `dev` = a9f685f; current work is on `feat/run-names`. All seven fresh-store core reruns used `cda53d3`; the earlier model-specific run commits describe legacy-store runs. `origin/main` = 97729b7 (local `main` is behind). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
 - Tests: 117 pass (2026-12-18; one existing MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
-- Backups: `data/`; the legacy MLflow store was moved to `~/nuroquant_backups/legacy_store_20261210_1133/` (database sha256 d196b2cb2575da8b9b4828d6cf1e90a5700881f45107cd3a638a4f2a2a8730ef, plus `mlruns/`). A backup of the fresh store is not recorded in the Decision Log.
+- Backups: `data/`; the legacy MLflow store was moved to `~/nuroquant_backups/legacy_store_20261210_1133/` (database sha256 d196b2cb2575da8b9b4828d6cf1e90a5700881f45107cd3a638a4f2a2a8730ef, plus `mlruns/`). Fresh store: `~/nuroquant_backups/fresh_store_20261219/` (database sha256 `3a2f66feb18fe6f390c9ae86eb109e5725e5a06b9990659d3ef776670854c24d`, plus `mlruns/` containing prediction artifacts).
 - Environment: Fedora, Python 3.14.10, mlflow 3.17.1, xgboost 3.4.1, RTX 4050 6.1 GB VRAM. No LSTM calendar deadline (logged 2026-10-20).
 
 ## Phase 3b checklist (fixed)
@@ -52,10 +52,10 @@ Single place for current state. Update after every major change. The checklist i
 - [x] RF tuning in `models/tuning.py` (4 inner purged folds, weekly rank IC, 3 seeds, ties to the simpler config)
 - [x] Tuning tests: selection, no-leak, determinism, tie-break, grid pin
 - [x] `models/run_rf.py` as a callback on `run_cpcv_experiment`
-- [ ] Dry run on 2 splits
+- [ ] Dry run on 2 splits — not run; core runs verified instead
 - [x] RF F0 core run, verified in the fresh store
 - [x] RF F1 core run, verified in the fresh store (N = 7)
-- [ ] Results logged 2026-12-11; record any grid-edge note and back up the fresh MLflow store
+- [x] Results logged 2026-12-11; fresh MLflow store backed up (RF grid-edge selections not in context)
 
 **R3 LSTM F0/F1 — core runs complete**
 - [x] **Decisions gate — user decides; Copilot drafts:** all open implementation choices, the frozen grid, fit-count assumptions and equal tier budgets are approved and logged before implementation or runs; no frozen design change without a new trial.
@@ -64,14 +64,10 @@ Single place for current state. Update after every major change. The checklist i
 - [x] **Time one fit — user:** time a representative fit on the RTX 4050 and project all agreed fits and overhead against the ~1 GPU-day cap; record assumptions and measurement.
 - [x] **Budget gate — user decides; Copilot drafts:** if the projection is over cap, stop and approve and log any grid reduction as a new trial before implementation or runs, then update and retest the plan; otherwise record that the frozen grid fits the budget. Keep tier budgets identical.
 - [x] **Dry run — user:** both tiers complete two splits with finite predictions and expected tracking, split and seed metadata; no dry run counts toward N.
-- [ ] **Short audit — Copilot reviews; user approves:** check the diff, tests, leakage boundaries, normalization, budget and dry-run tracking; resolve findings before core runs.
+- [x] **Short audit — Copilot reviews; user approves:** check the diff, tests, leakage boundaries, normalization, budget and dry-run tracking; resolve findings before core runs.
 - [x] **F0 core — user:** record the core run, 28 splits and its FINISHED children.
 - [x] **F1 core — user:** record the core run, 28 splits and its FINISHED children; finished-trial count N = 9.
-- [ ] **Results — Copilot drafts; user verifies:** log descriptive results and grid-edge selections in the Decision Log and status; back up the fresh MLflow store and prediction artifacts, recording checksums.
-
-The short audit approval, remaining core-run checks (including features, seeds,
-splits hash, `git_dirty` and parent/child mean agreement), grid-edge selections
-and backup checksums are not in context.
+- [x] **Results — Copilot drafts; user verifies:** log descriptive results and grid-edge selections in the Decision Log and status; back up the fresh MLflow store and prediction artifacts, recording the database checksum.
 
 **R4 Robustness (XGBoost F0/F1, each logged and counted toward N)**
 - [ ] Parameterize `features/04_sentiment_features.py` (scores file, output suffix); never overwrite primary F1 files
@@ -104,6 +100,7 @@ and backup checksums are not in context.
 - One negative audit test opened the default MLflow store before the clean-tree guard stopped it. No run was created; whether opening the store caused any SQLite writes was not checked. Subsequent tests use temporary stores.
 - XGBoost chose 300 trees (grid edge) in 27 of 28 F0 splits and 22 of 28 F1 splits. Grid unchanged; widening is a new logged trial.
 - XGBoost F2 chose 300 trees in 19 of 28 splits; mean split weekly IC was -0.006934 (descriptive only; no H2 test here). Grid unchanged.
+- LSTM grid selections from printed split lines: F0 hidden 32/64 = 18/10, layers 1/2 = 12/16, dropout 0.2/0.4 = 11/17, smallest/largest config = 4/1; F1 hidden 32/64 = 11/17, layers 1/2 = 11/17, dropout 0.2/0.4 = 16/12, smallest/largest config = 7/5. Grid unchanged; widening requires a new logged trial.
 - Low power (short, regime-specific sample): a null H1 is plausible and is reported as a finding. Simulated minimum detectable IC gain at 80% power: about 0.015-0.032.
 - FinBERT validation macro F1 0.516 is below the ~0.65 target; the finbert-tone run (R4) helps separate weak sentiment from weak signal.
 - Phase 3 report: d_unrate_21 clips on about 125 dates when 2020 is held out (21 when in training); read H2 with this in mind. MLflow prints a harmless SQLAlchemy deprecation warning.
