@@ -483,3 +483,14 @@ the full 8-config grid with identical tier budgets.
 An interrupted 19-second launch left a FAILED duplicate of the F0 smoke
 run with the same minute-resolution name; it is ignorable and retained.
 Smoke runs have `counts_toward_N=false` and do not consume trial slots.
+
+### 2026-12-19 — LSTM F0/F1 core results
+
+| Tier | Parent ID | Parent run name | Mean split weekly IC | Duration |
+|---|---|---|---:|---:|
+| F0 | `d10ac3d73ea44caba89cbfc464a00b45` | `lstm_F0_main_core_20261218-2223` | -0.01451 | 75m53s |
+| F1 | `b1a8caaec8b14c11b5c17a5be8355a4a` | `lstm_F1_main_core_20261219-1952` | -0.01263 | 69m44s |
+
+Both runs used commit `798f793`, with 28 splits per tier and 56 FINISHED
+children in total. Both have `counts_toward_N=true`; the finished-trial
+count is 9. These results are descriptive.
