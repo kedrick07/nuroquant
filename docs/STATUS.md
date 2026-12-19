@@ -16,12 +16,12 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: R4 robustness; parameterize `features/04_sentiment_features.py` first.
+- Next action: prepare the R4 finbert-tone robustness protocol; no R4 run has started.
 - As of 2026-12-19, finished-trial count N = 9 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1 and lstm_F0/F1. Parent run names and means are in the 2026-12-11 and 2026-12-19 Decision Log entries. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934, LSTM F0 -0.01451, LSTM F1 -0.01263.
 - LSTM core runs used commit `798f793`, with 28 FINISHED children per tier (56 total); both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s. Parent and child means agree to about 1e-17: F0 -0.014512 and F1 -0.012629 (rounded). F0 has 12 features and F1 18; seeds are 42, 43, 44, device is `cuda`, `git_dirty=false` and splits hash begins `b53636f3`.
 - Branches before this status edit: `dev` = a9f685f; current work is on `feat/run-names`. All seven fresh-store core reruns used `cda53d3`; the earlier model-specific run commits describe legacy-store runs. `origin/main` = 97729b7 (local `main` is behind). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
-- Tests: 117 pass (2026-12-18; one existing MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
+- Tests: 146 pass (2026-12-19; one existing MLflow/SQLAlchemy deprecation warning). Pins: seeds (42, 43, 44), splits hash b53636f3906a, weekly IC schedule = every 5th trading day from 2019-03-29 (239 dates).
 - Backups: `data/`; the legacy MLflow store was moved to `~/nuroquant_backups/legacy_store_20261210_1133/` (database sha256 d196b2cb2575da8b9b4828d6cf1e90a5700881f45107cd3a638a4f2a2a8730ef, plus `mlruns/`). Fresh store: `~/nuroquant_backups/fresh_store_20261219/` (database sha256 `3a2f66feb18fe6f390c9ae86eb109e5725e5a06b9990659d3ef776670854c24d`, plus `mlruns/` containing prediction artifacts).
 - Environment: Fedora, Python 3.14.10, mlflow 3.17.1, xgboost 3.4.1, RTX 4050 6.1 GB VRAM. No LSTM calendar deadline (logged 2026-10-20).
 
@@ -70,7 +70,7 @@ Single place for current state. Update after every major change. The checklist i
 - [x] **Results — Copilot drafts; user verifies:** log descriptive results and grid-edge selections in the Decision Log and status; back up the fresh MLflow store and prediction artifacts, recording the database checksum.
 
 **R4 Robustness (XGBoost F0/F1, each logged and counted toward N)**
-- [ ] Parameterize `features/04_sentiment_features.py` (scores file, output suffix); never overwrite primary F1 files
+- [x] Parameterize `features/04_sentiment_features.py` (scores file, output suffix); never overwrite primary F1 files
 - [ ] finbert-tone (F1 only)
 - [ ] Mask NVDA gap months
 - [ ] Exclude META
@@ -101,6 +101,7 @@ Single place for current state. Update after every major change. The checklist i
 - XGBoost chose 300 trees (grid edge) in 27 of 28 F0 splits and 22 of 28 F1 splits. Grid unchanged; widening is a new logged trial.
 - XGBoost F2 chose 300 trees in 19 of 28 splits; mean split weekly IC was -0.006934 (descriptive only; no H2 test here). Grid unchanged.
 - LSTM grid selections from printed split lines: F0 hidden 32/64 = 18/10, layers 1/2 = 12/16, dropout 0.2/0.4 = 11/17, smallest/largest config = 4/1; F1 hidden 32/64 = 11/17, layers 1/2 = 11/17, dropout 0.2/0.4 = 16/12, smallest/largest config = 7/5. Grid unchanged; widening requires a new logged trial.
+- Sentiment feature outputs now refuse to overwrite existing files, including on default runs. Alternate scores require `--output-suffix`; `--scores-file` selects the input. No real-data run was made for this change.
 - Low power (short, regime-specific sample): a null H1 is plausible and is reported as a finding. Simulated minimum detectable IC gain at 80% power: about 0.015-0.032.
 - FinBERT validation macro F1 0.516 is below the ~0.65 target; the finbert-tone run (R4) helps separate weak sentiment from weak signal.
 - Phase 3 report: d_unrate_21 clips on about 125 dates when 2020 is held out (21 when in training); read H2 with this in mind. MLflow prints a harmless SQLAlchemy deprecation warning.

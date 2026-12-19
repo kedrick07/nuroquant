@@ -1,3 +1,9 @@
+import argparse
+from contextlib import ExitStack
+import os
+from pathlib import Path
+import re
+
 import numpy as np, pandas as pd
 try:
     from .config import *
@@ -59,9 +65,60 @@ def rank_sent(df):
     df.loc[~m, "sent_mean"] = 0.0
     return df
 
-if __name__ == "__main__":
+def write_outputs(raw, ranked, raw_path, ranked_path):
+    created = []
+    with ExitStack() as stack:
+        try:
+            files = []
+            for path in (raw_path, ranked_path):
+                file = stack.enter_context(path.open("xb"))
+                created.append((path, os.fstat(file.fileno())))
+                files.append(file)
+            raw.to_parquet(files[0], index=False)
+            ranked.drop(columns="z_undefined").to_parquet(files[1], index=False)
+            for file in files:
+                file.flush()
+            stack.close()
+        except BaseException as error:
+            for path, original in reversed(created):
+                try:
+                    current = path.stat(follow_symlinks=False)
+                    if (current.st_dev, current.st_ino) == (original.st_dev, original.st_ino):
+                        path.unlink()
+                except FileNotFoundError:
+                    pass
+                except OSError as cleanup_error:
+                    error.add_note(f"Could not remove {path}: {cleanup_error}")
+            raise
+
+def main(argv=None):
+    default_scores = FEATURES_OUT / "finbert_scores.parquet"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--scores-file", type=Path, default=default_scores,
+                        help="scores parquet (default: finbert_scores.parquet)")
+    parser.add_argument("--output-suffix",
+                        help="suffix for both output filenames; required for alternate scores")
+    args = parser.parse_args(argv)
+
+    if args.output_suffix is not None and not re.fullmatch(r"[A-Za-z0-9_-]+", args.output_suffix):
+        parser.error("output suffix must contain only letters, digits, _ or -")
+    if args.output_suffix is None and args.scores_file.resolve() != default_scores.resolve():
+        parser.error("an alternate scores file requires an output suffix")
+
+    primary_raw = FEATURES_OUT / "f1_sent_raw.parquet"
+    primary_ranked = FEATURES_OUT / "f1_sent_ranked.parquet"
+    suffix = f"_{args.output_suffix}" if args.output_suffix else ""
+    raw_path = FEATURES_OUT / f"f1_sent_raw{suffix}.parquet"
+    ranked_path = FEATURES_OUT / f"f1_sent_ranked{suffix}.parquet"
+    primary_paths = {primary_raw.resolve(), primary_ranked.resolve()}
+    if suffix and any(path.resolve() in primary_paths for path in (raw_path, ranked_path)):
+        parser.error("suffixed outputs must not point to primary files")
+    for path in (raw_path, ranked_path):
+        if path.exists() or path.is_symlink():
+            parser.error(f"output already exists: {path}")
+
     news = pd.read_parquet(NEWS, columns=["news_id", "feature_date", "ticker"])
-    scores = pd.read_parquet(FEATURES_OUT / "finbert_scores.parquet", columns=["news_id", "score"])
+    scores = pd.read_parquet(args.scores_file, columns=["news_id", "score"])
     f0 = pd.read_parquet(FEATURES_OUT / "f0_ranked.parquet", columns=["date", "ticker"])
     dates = trading_dates()
     tickers = sorted(f0["ticker"].unique())
@@ -103,10 +160,12 @@ if __name__ == "__main__":
     ranked = rank_sent(raw)
     assert np.allclose(ranked.groupby("date")[RANK_ALL].mean(), 0, atol=1e-9)
     FEATURES_OUT.mkdir(parents=True, exist_ok=True)
-    raw.to_parquet(FEATURES_OUT / "f1_sent_raw.parquet", index=False)
-    ranked.drop(columns="z_undefined").to_parquet(FEATURES_OUT / "f1_sent_ranked.parquet", index=False)
+    write_outputs(raw, ranked, raw_path, ranked_path)
 
     m = ranked["date"] >= FIRST_MODEL_DATE
     print("has_news rate (>= FIRST_MODEL_DATE):", round(ranked.loc[m, "has_news"].mean(), 3))
     print("news-day rows with undefined z (>= FIRST_MODEL_DATE):", int(raw.loc[m, "z_undefined"].sum()))
     print(ranked.loc[m].groupby("ticker")["has_news"].mean().round(2).to_dict())
+
+if __name__ == "__main__":
+    main()
