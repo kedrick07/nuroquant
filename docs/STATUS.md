@@ -16,7 +16,7 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: prepare the R4 finbert-tone robustness protocol; no R4 run has started.
+- Next action: run the pre-registered F1 finbert-tone robustness trial; run pending.
 - As of 2026-12-19, finished-trial count N = 9 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, random_forest_F0/F1 and lstm_F0/F1. Parent run names and means are in the 2026-12-11 and 2026-12-19 Decision Log entries. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F2 -0.006934, LSTM F0 -0.01451, LSTM F1 -0.01263.
 - LSTM core runs used commit `798f793`, with 28 FINISHED children per tier (56 total); both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s. Parent and child means agree to about 1e-17: F0 -0.014512 and F1 -0.012629 (rounded). F0 has 12 features and F1 18; seeds are 42, 43, 44, device is `cuda`, `git_dirty=false` and splits hash begins `b53636f3`.
@@ -71,7 +71,7 @@ Single place for current state. Update after every major change. The checklist i
 
 **R4 Robustness (XGBoost F0/F1, each logged and counted toward N)**
 - [x] Parameterize `features/04_sentiment_features.py` (scores file, output suffix); never overwrite primary F1 files
-- [ ] finbert-tone (F1 only)
+- [ ] finbert-tone (F1 only) — pre-registered; run pending
 - [ ] Mask NVDA gap months
 - [ ] Exclude META
 - [ ] `target_ret5_xs`

@@ -520,3 +520,27 @@ Fresh-store backup: `~/nuroquant_backups/fresh_store_20261219/`. The
 `3a2f66feb18fe6f390c9ae86eb109e5725e5a06b9990659d3ef776670854c24d`.
 The backup also includes `mlruns/`, which holds the prediction artifacts.
 Individual artifact checksums are not in context.
+
+### 2026-12-20 — Pre-registration: XGBoost F1 finbert-tone robustness
+
+Pre-register one exploratory robustness trial: `trial_id=xgboost_F1_tone`,
+`family=robustness`, `variant=tone`, F1 only. Do not run F0: it has no
+sentiment features, so it would reproduce the primary result. This F1-only
+scope supersedes the older F0/F1 wording for the finbert-tone run.
+
+The single change from the primary XGBoost F1 run is replacing the
+ProsusAI/finbert scores with `finbert_tone_scores.parquet` (141,667 rows,
+same `news_id` set) in the F1 sentiment features. Use the isolated
+`f1_sent_*_tone.parquet` outputs to build `panel_phase2_tone.parquet`.
+Before running XGBoost, verify that the tone panel matches the primary
+panel's shape (36,510 × 24), columns and index; only `sent_mean`,
+`sent_ewm5` and `sent_mom` should differ.
+
+Keep the primary F1 XGBoost grid, seeds, splits, tuning and transformer
+unchanged. Compare results as exploratory; call them consistent only when
+they have the same sign and overlapping confidence intervals. The
+completed trial counts toward N; N becomes 10 on completion.
+
+Motivation: FinBERT validation macro F1 was 0.516, below the 0.65 target.
+This scorer comparison helps distinguish weak sentiment measurement from
+weak ranking signal. The run is pending; no results are registered here.
