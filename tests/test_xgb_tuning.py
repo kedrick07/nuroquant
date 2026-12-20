@@ -47,6 +47,29 @@ def test_f2_runner_rejects_nonfinite_raw_macro(monkeypatch):
         run_xgb.run_xgb("F2")
 
 
+def test_cli_passes_variant_panel_path_to_xgb_runner(monkeypatch, tmp_path):
+    panel_path = tmp_path / "panel_tone.parquet"
+    captured = {}
+
+    def fake_run_xgb(*args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return "synthetic-run-id"
+
+    monkeypatch.setattr(run_xgb, "run_xgb", fake_run_xgb)
+    run_xgb.main([
+        "F1", "robustness", "tone", "0",
+        "--panel-path", str(panel_path),
+    ])
+
+    assert captured["args"] == ("F1", "robustness", "tone", [0])
+    assert captured["kwargs"]["panel_path"] == panel_path
+
+
+def test_xgb_cli_panel_path_defaults_to_existing_default():
+    assert run_xgb.parse_xgb_args(["F1", "smoke", "main"])[-1] == run_xgb.PANEL_PATH
+
+
 @pytest.fixture(scope="module")
 def macro(synth):
     _, calendar = synth

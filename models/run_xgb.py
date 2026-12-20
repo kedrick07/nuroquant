@@ -1,8 +1,10 @@
 """Tuned XGBoost over CPCV splits, logged to MLflow."""
+import argparse
 import numpy as np
+from pathlib import Path
 import xgboost
 
-from models.runner import PANEL_PATH, TARGET, parse_runner_args, run_cpcv_experiment
+from models.runner import PANEL_PATH, TARGET, run_cpcv_experiment
 from models.tracking import SEEDS
 from models.transform import (
     MACRO_PATH, RECIPE_PATH, FoldMacroTransformer, load_macro, load_recipe,
@@ -14,6 +16,21 @@ from models.tuning import (
 
 def config_name(c):
     return f"d{c['max_depth']}_n{c['n_estimators']}_w{c['min_child_weight']}"
+
+
+def parse_xgb_args(argv=None):
+    parser = argparse.ArgumentParser(description="Run tuned XGBoost over CPCV splits")
+    parser.add_argument("tier", help="Feature tier (e.g. F0, F1, F2)")
+    parser.add_argument("family", help="Trial family (core, robustness, tuning, cost_grid, smoke)")
+    parser.add_argument("variant", help="Trial variant label (e.g. main, dry)")
+    parser.add_argument(
+        "splits", nargs="?", default=None,
+        help="Optional comma-separated split indices for non-core runs",
+    )
+    parser.add_argument("--panel-path", type=Path, default=PANEL_PATH)
+    args = parser.parse_args(argv)
+    subset = [int(x) for x in args.splits.split(",")] if args.splits else None
+    return args.tier, args.family, args.variant, subset, args.panel_path
 
 
 def run_xgb(tier, family="core", variant="main", splits=None,
@@ -87,6 +104,12 @@ def run_xgb(tier, family="core", variant="main", splits=None,
     )
 
 
+def main(argv=None):
+    tier, family, variant, subset, panel_path = parse_xgb_args(argv)
+    print("parent run:", run_xgb(
+        tier, family, variant, subset, panel_path=panel_path
+    ))
+
+
 if __name__ == "__main__":
-    tier, family, variant, subset = parse_runner_args("Run tuned XGBoost over CPCV splits")
-    print("parent run:", run_xgb(tier, family, variant, subset))
+    main()

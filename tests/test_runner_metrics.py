@@ -120,7 +120,7 @@ def test_runner_records_actual_panel_hash(tmp_path):
     })
     for feature in F0:
         panel[feature] = 0.0
-    path = tmp_path / "panel.parquet"
+    path = tmp_path / "variant-tone-panel.parquet"
     panel.to_parquet(path, index=False)
     macro = tmp_path / "macro.parquet"
     macro.write_bytes(b"synthetic macro")
@@ -130,7 +130,7 @@ def test_runner_records_actual_panel_hash(tmp_path):
 
     run_id = run_cpcv_experiment(
         model_name="test", tier="F0", allowed_tiers=("F0",),
-        family="smoke", variant="test", splits=[0], seeds=(),
+        family="smoke", variant="tone", splits=[0], seeds=(),
         parent_params={}, fit_predict_split=predict, panel_path=path,
         data_paths={"macro": macro},
         tracking_kwargs={"db_path": tmp_path / "test.db",
