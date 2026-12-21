@@ -564,3 +564,23 @@ count is N = 10.
 This result is descriptive only. Formal comparison, including the
 pre-registered consistency criterion (same sign and overlapping confidence
 intervals), remains for Phase 4.
+
+### 2026-12-21 — Pre-registration: remaining XGBoost R4 robustness variants
+
+Pre-register the following exploratory XGBoost robustness trials. Each
+completed trial counts toward N. Compare each with its corresponding primary
+XGBoost result as exploratory; call the results consistent only when they have
+the same sign and overlapping confidence intervals.
+
+| Variant | Tier | Single change |
+|---|---|---|
+| `target_ret5_xs` | F0, F1 | Train and tune on `target_ret5_xs`, clipped at +/-5. Evaluate weekly rank IC against realized `target_ret5`, as before. |
+| `embargo60` | F0, F1 | Use a 60-trading-day embargo on both outer CPCV splits and inner tuning folds; retain the 5-day purge and all other settings. The split hash changes by design. Computed on splits only (no model run): expected SHA-256 `69eec147bb8d5fdd5010cf1c16d0197d0d2395948c43ff6e15adfa1e4c859420`; default-embargo hash remains `b53636f3906a`. |
+| `no_meta` | F0, F1 | Use a separate 29-ticker panel excluding META and recompute `target_rank` over those 29 tickers; keep dates unchanged. |
+| `nvda_gap` | F1 only | In a separate F1 panel, set NVDA sentiment features to NaN in the gap months. If they are already NaN, log the no-op and do not run. |
+| `summary_extra` | F1 only | Add FNSPID `summary_extra` to the text composition. Decide and record the exact composition before its run. |
+
+For each trial, keep every setting not specified in its single-change
+description unchanged. Do not start a trial until its panel/target or split
+configuration is verified; `nvda_gap` must not run when it is a no-op, and
+`summary_extra` must not run before its text composition is recorded.

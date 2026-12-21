@@ -16,7 +16,7 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: continue the remaining R4 XGBoost robustness runs.
+- Next action: implement Batch 1 CLI support for the pre-registered `target_ret5_xs` and 60-day embargo variants; no real-data runs yet.
 - As of 2026-12-21, finished-trial count N = 10 (fresh store): ridge_F0/F1, xgboost_F0/F1/F2, xgboost_F1_tone, random_forest_F0/F1 and lstm_F0/F1. Parent run names and means are in the 2026-12-11, 2026-12-19 and 2026-12-21 Decision Log entries. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F1 finbert-tone -0.004421, XGBoost F2 -0.006934, LSTM F0 -0.01451, LSTM F1 -0.01263.
 - LSTM core runs used commit `798f793`, with 28 FINISHED children per tier (56 total); both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s. Parent and child means agree to about 1e-17: F0 -0.014512 and F1 -0.012629 (rounded). F0 has 12 features and F1 18; seeds are 42, 43, 44, device is `cuda`, `git_dirty=false` and splits hash begins `b53636f3`.
@@ -105,6 +105,7 @@ Single place for current state. Update after every major change. The checklist i
 - The primary and tone score files each have 141,667 unique `news_id`s, no null IDs or score NaNs, and identical ID sets (checked 2026-12-20).
 - `features/06_targets_panel.py` can read suffixed sentiment features and write a separate panel; `models/run_xgb.py` accepts `--panel-path`. The runner hashes the exact panel supplied. These paths were covered with synthetic data before the tone panel and its XGBoost robustness run were produced.
 - FinBERT-tone F1 robustness parent `98a81635951f420ab86c5f077e686cfb` FINISHED on 2026-12-20 (run name `xgboost_F1_tone_robustness_20261220-2303`); mean split weekly IC -0.004421, 13/28 splits positive. Parent equals child average; 300 trees selected in 21/28 splits (primary F1: 22/28). Run used 28 splits, 18 features, seeds 42/43/44, `git_dirty=false`, and run commit `3d0f72d`. Tone panel SHA-256 `68fdcc5265d899824065b925ff567b4f132163165e7f694a188d2f6ade17bdef`; primary panel hash starts `22c1c0f1`. Runtime 5m28s. Descriptive only; formal same-sign/overlapping-CI comparison is Phase 4.
+- 2026-12-21: pre-registered the remaining R4 variants in `docs/DECISIONS.md`. The 60-day embargo splits-only hash is `69eec147bb8d5fdd5010cf1c16d0197d0d2395948c43ff6e15adfa1e4c859420`; no model run was made. Batch 1 is target and embargo support; do not start Batch 2 or any real-data run yet.
 - Low power (short, regime-specific sample): a null H1 is plausible and is reported as a finding. Simulated minimum detectable IC gain at 80% power: about 0.015-0.032.
 - FinBERT validation macro F1 0.516 is below the ~0.65 target; the finbert-tone run (R4) helps separate weak sentiment from weak signal.
 - Phase 3 report: d_unrate_21 clips on about 125 dates when 2020 is held out (21 when in training); read H2 with this in mind. MLflow prints a harmless SQLAlchemy deprecation warning.
