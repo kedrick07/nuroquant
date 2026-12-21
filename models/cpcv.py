@@ -37,6 +37,9 @@ def make_combos(n_groups=8, k=2):
 def split_positions(model_pos, groups, test_groups, n_calendar,
                     horizon=5, embargo=20):
     """Return (train_pos, test_pos) as calendar positions for one split."""
+    for name, value in (("horizon", horizon), ("embargo", embargo)):
+        if not isinstance(value, (int, np.integer)) or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
     test_pos = np.concatenate([groups[g] for g in test_groups])
 
     blocked = np.zeros(n_calendar, dtype=bool)

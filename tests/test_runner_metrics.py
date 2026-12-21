@@ -4,10 +4,11 @@ import pytest
 from mlflow.tracking import MlflowClient
 
 from models.runner import (
-    F0, TARGET, RET, rank_ic_by_date, run_cpcv_experiment, validate_model_rows,
-    weekly_eval_dates,
+    F0, TARGET, TARGET_RET5_XS, RET, rank_ic_by_date, run_cpcv_experiment,
+    validate_model_rows, weekly_eval_dates,
 )
-from models.tracking import file_sha256
+from models.cpcv import load_calendar, make_combos, make_groups
+from models.tracking import file_sha256, splits_sha256
 
 
 def test_weekly_schedule_uses_model_start():
@@ -116,6 +117,7 @@ def test_runner_records_actual_panel_hash(tmp_path):
         "ticker": np.tile(["A", "B", "C"], len(dates)),
         "model_row": True,
         "target_rank": np.tile([-0.3, 0., 0.3], len(dates)),
+        "target_ret5_xs": np.tile([-6., 0., 6.], len(dates)),
         "target_ret5": np.tile([-1., 0., 1.], len(dates)),
     })
     for feature in F0:
@@ -125,18 +127,36 @@ def test_runner_records_actual_panel_hash(tmp_path):
     macro = tmp_path / "macro.parquet"
     macro.write_bytes(b"synthetic macro")
 
+    observed = {}
+
     def predict(s, combo, train_pos, test_pos, train, test, mr, calendar, features, weekly):
+        observed["train_pos"] = train_pos
+        observed["test_pos"] = test_pos
         return test["target_ret5"].to_numpy(), {}, {}, {}, "synthetic"
 
     run_id = run_cpcv_experiment(
         model_name="test", tier="F0", allowed_tiers=("F0",),
         family="smoke", variant="tone", splits=[0], seeds=(),
         parent_params={}, fit_predict_split=predict, panel_path=path,
+        target=TARGET_RET5_XS, embargo=60,
         data_paths={"macro": macro},
         tracking_kwargs={"db_path": tmp_path / "test.db",
                          "artifact_dir": tmp_path / "art", "experiment": "test"},
     )
     run = MlflowClient().get_run(run_id)
+    assert run.data.params["target"] == TARGET_RET5_XS
+    assert run.data.params["embargo"] == "60"
+    calendar, model_pos = load_calendar(path)
+    expected_hash = splits_sha256(
+        model_pos, make_groups(model_pos), make_combos(), len(calendar),
+        embargo=60,
+    )
+    assert run.data.tags["splits_sha256"] == expected_hash
+    for test_pos in observed["test_pos"]:
+        assert not (
+            (observed["train_pos"] >= test_pos - 5)
+            & (observed["train_pos"] <= test_pos + 60)
+        ).any()
     assert run.data.tags["data_sha256_panel"] == file_sha256(path)
     assert run.data.tags["data_sha256_macro"] == file_sha256(macro)
     children = MlflowClient().search_runs(

@@ -135,4 +135,23 @@ def test_seeds_are_fixed():
 def test_splits_hash_is_pinned():
     model_pos = np.arange(19, 1212)
     h = splits_sha256(model_pos, make_groups(model_pos), make_combos(), 1217)
-    assert h.startswith("b53636f3906a")
+    assert h == "b53636f3906a1f9136788a6e989b1d75d6d50aa46e095b6741f331a8089786e4"
+
+
+def test_splits_hash_uses_selected_embargo():
+    model_pos = np.arange(19, 1212)
+    groups, combos = make_groups(model_pos), make_combos()
+
+    default_hash = splits_sha256(model_pos, groups, combos, 1217)
+    explicit_default_hash = splits_sha256(
+        model_pos, groups, combos, 1217, embargo=20
+    )
+    long_embargo_hash = splits_sha256(
+        model_pos, groups, combos, 1217, embargo=60
+    )
+
+    assert default_hash == explicit_default_hash
+    assert long_embargo_hash == (
+        "69eec147bb8d5fdd5010cf1c16d0197d0d2395948c43ff6e15adfa1e4c859420"
+    )
+    assert long_embargo_hash != default_hash

@@ -39,12 +39,14 @@ def data_checksums(path=SNAPSHOT_PATH):
     return {Path(p).stem: h[:12] for p, h in files.items()}
 
 
-def splits_sha256(model_pos, groups, combos, n_calendar):
+def splits_sha256(model_pos, groups, combos, n_calendar, embargo=20):
     """One hash over every split's combo, train positions and test positions."""
     from models.cpcv import split_positions
     h = hashlib.sha256()
     for combo in combos:
-        tr, te = split_positions(model_pos, groups, combo, n_calendar)
+        tr, te = split_positions(
+            model_pos, groups, combo, n_calendar, embargo=embargo
+        )
         h.update(repr(combo).encode())
         h.update(tr.astype("int64").tobytes())
         h.update(te.astype("int64").tobytes())
@@ -59,10 +61,13 @@ def setup(db_path="mlflow.db", artifact_dir="mlruns", experiment=EXPERIMENT):
     mlflow.set_experiment(experiment)
 
 
-def current_splits_hash():
+def current_splits_hash(embargo=20):
     from models.cpcv import load_calendar, make_groups, make_combos
     calendar, model_pos = load_calendar()
-    return splits_sha256(model_pos, make_groups(model_pos), make_combos(), len(calendar))
+    return splits_sha256(
+        model_pos, make_groups(model_pos), make_combos(), len(calendar),
+        embargo=embargo,
+    )
 
 
 @contextlib.contextmanager

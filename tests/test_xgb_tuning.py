@@ -6,8 +6,10 @@ from models.tuning import add_macro, inner_splits
 from models import run_xgb
 
 from models.tuning import (
-    RET, TARGET, XGB_GRID, XGB_SEEDS, select_xgb_config, xgb_complexity,
+    RET, TARGET, TARGET_RET5_XS, XGB_GRID, XGB_SEEDS, select_xgb_config,
+    xgb_complexity, xgb_training_target,
 )
+from models import tuning as tuning_module
 
 FEATURES = ["x1", "x2"]
 SMALL_GRID = [
@@ -60,14 +62,36 @@ def test_cli_passes_variant_panel_path_to_xgb_runner(monkeypatch, tmp_path):
     run_xgb.main([
         "F1", "robustness", "tone", "0",
         "--panel-path", str(panel_path),
+        "--target", TARGET_RET5_XS, "--embargo", "60",
     ])
 
     assert captured["args"] == ("F1", "robustness", "tone", [0])
     assert captured["kwargs"]["panel_path"] == panel_path
+    assert captured["kwargs"]["target"] == TARGET_RET5_XS
+    assert captured["kwargs"]["embargo"] == 60
 
 
 def test_xgb_cli_panel_path_defaults_to_existing_default():
-    assert run_xgb.parse_xgb_args(["F1", "smoke", "main"])[-1] == run_xgb.PANEL_PATH
+    parsed = run_xgb.parse_xgb_args(["F1", "smoke", "main"])
+    assert parsed[4] == run_xgb.PANEL_PATH
+    assert parsed[5:] == (TARGET, 20)
+
+
+def test_xgb_runner_passes_target_and_embargo(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        run_xgb, "run_cpcv_experiment", lambda **kwargs: captured.update(kwargs)
+    )
+
+    run_xgb.run_xgb("F1", target=TARGET_RET5_XS, embargo=60)
+
+    assert captured["target"] == TARGET_RET5_XS
+    assert captured["embargo"] == 60
+
+
+def test_xgb_cli_rejects_negative_embargo():
+    with pytest.raises(SystemExit):
+        run_xgb.parse_xgb_args(["F1", "smoke", "main", "--embargo", "-1"])
 
 
 @pytest.fixture(scope="module")
@@ -157,6 +181,55 @@ def test_returns_grid_member_and_detects_signal(synth):
     assert config in SMALL_GRID
     assert list(mean_ic.index) == [0, 1]
     assert mean_ic.max() > 0.2
+
+
+def test_xgb_training_target_clips_only_target_ret5_xs():
+    frame = pd.DataFrame({
+        TARGET: [-8., -1., 0., 1., 8.],
+        TARGET_RET5_XS: [-8., -1., 0., 1., 8.],
+    })
+
+    np.testing.assert_array_equal(
+        xgb_training_target(frame, TARGET_RET5_XS), [-5., -1., 0., 1., 5.]
+    )
+    np.testing.assert_array_equal(
+        xgb_training_target(frame, TARGET), frame[TARGET].to_numpy()
+    )
+
+
+def test_xgb_tuning_uses_clipped_target_and_selected_embargo(
+    synth, monkeypatch,
+):
+    df, calendar = synth
+    df[TARGET_RET5_XS] = df["x1"] * 20
+    seen_targets = []
+    seen_embargoes = []
+    original_inner_splits = tuning_module.inner_splits
+
+    class SyntheticModel:
+        def fit(self, features, target):
+            seen_targets.append(np.asarray(target).copy())
+            return self
+
+        def predict(self, features):
+            return features["x1"].to_numpy()
+
+    def record_inner_splits(*args, **kwargs):
+        seen_embargoes.append(kwargs["embargo"])
+        return original_inner_splits(*args, **kwargs)
+
+    monkeypatch.setattr(
+        tuning_module, "xgb_model", lambda config, seed: SyntheticModel()
+    )
+    monkeypatch.setattr(tuning_module, "inner_splits", record_inner_splits)
+    select_xgb_config(
+        df, calendar, OUTER, FEATURES, calendar[::5], grid=SMALL_GRID,
+        seeds=(42,), target=TARGET_RET5_XS, embargo=60,
+    )
+
+    assert seen_embargoes == [60]
+    assert seen_targets
+    assert all(np.max(np.abs(target)) <= 5 for target in seen_targets)
 
 
 def test_ignores_rows_outside_outer_train(synth):

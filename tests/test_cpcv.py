@@ -57,6 +57,12 @@ def test_embargo_respected(setup):
         assert not has_embargo_breach(tr, te)
 
 
+def test_60_day_embargo_respected(setup):
+    groups, combos = setup
+    for tr, te in all_splits(groups, combos, embargo=60):
+        assert not has_embargo_breach(tr, te, embargo=60)
+
+
 def test_train_is_valid_model_rows(setup):
     groups, combos = setup
     for tr, te in all_splits(groups, combos):
@@ -75,6 +81,12 @@ def test_embargo_check_catches_missing_embargo(setup):
     groups, combos = setup
     bad = all_splits(groups, combos, embargo=0)
     assert any(has_embargo_breach(tr, te) for tr, te in bad)
+
+
+def test_split_positions_rejects_negative_embargo(setup):
+    groups, combos = setup
+    with pytest.raises(ValueError, match="embargo"):
+        split_positions(MODEL_POS, groups, combos[0], N_CAL, embargo=-1)
 
 
 def test_paths(setup):

@@ -20,6 +20,7 @@ F0 = ["ret_1", "ret_5", "ret_10", "ret_20", "ret_60", "sma20_ratio",
 F1_EXTRA = ["sent_mean", "sent_ewm5", "sent_mom", "abn_count",
             "days_since_news", "has_news"]
 TARGET, RET = "target_rank", "target_ret5"
+TARGET_RET5_XS = "target_ret5_xs"
 
 
 def tier_features(tier, recipe=None):
@@ -51,7 +52,7 @@ def split_frames(panel, calendar, train_pos, test_pos):
     return tr, te
 
 
-def validate_model_rows(mr, features):
+def validate_model_rows(mr, features, target=TARGET):
     """Reject incomplete cross-sections and non-finite model inputs."""
     if mr.empty or mr[["date", "ticker"]].isna().any().any():
         raise ValueError("model rows must have dates and tickers")
@@ -60,7 +61,7 @@ def validate_model_rows(mr, features):
     tickers = mr.groupby("date")["ticker"].agg(frozenset)
     if not tickers.map(lambda group: group == tickers.iloc[0]).all():
         raise ValueError("model dates must have the same ticker universe")
-    if not np.isfinite(mr[features + [TARGET, RET]].to_numpy()).all():
+    if not np.isfinite(mr[features + [target, RET]].to_numpy()).all():
         raise ValueError("model rows contain non-finite features or targets")
     return len(tickers.iloc[0])
 
@@ -125,6 +126,8 @@ def run_cpcv_experiment(
     panel_path=PANEL_PATH,
     tracking_kwargs=None,
     data_paths=None,
+    target=TARGET,
+    embargo=20,
 ):
     """Shared CPCV outer-loop runner with validation and MLflow logging."""
     if tier not in allowed_tiers:
@@ -139,8 +142,10 @@ def run_cpcv_experiment(
     features = tier_features(tier, recipe)
     split_indices = _validate_splits(splits, len(combos), family)
     panel_features = tier_features("F1" if tier == "F2" else tier)
-    n_stocks = validate_model_rows(mr, panel_features)
-    splits_hash = splits_sha256(model_pos, groups, combos, len(calendar))
+    n_stocks = validate_model_rows(mr, panel_features, target=target)
+    splits_hash = splits_sha256(
+        model_pos, groups, combos, len(calendar), embargo=embargo
+    )
     input_hashes = {"data_sha256_panel": file_sha256(panel_path)}
     input_hashes.update({
         f"data_sha256_{name}": file_sha256(path)
@@ -154,7 +159,8 @@ def run_cpcv_experiment(
                     extra_tags=input_hashes) as parent:
         mlflow.log_params({
             **parent_params,
-            "target": TARGET,
+            "target": target,
+            "embargo": embargo,
             "n_features": len(features),
             "n_splits": len(split_indices),
         })
@@ -163,7 +169,7 @@ def run_cpcv_experiment(
         for s in split_indices:
             combo = combos[s]
             train_pos, test_pos = split_positions(
-                model_pos, groups, combo, len(calendar)
+                model_pos, groups, combo, len(calendar), embargo=embargo
             )
             train, test = split_frames(panel, calendar, train_pos, test_pos)
 
@@ -182,7 +188,7 @@ def run_cpcv_experiment(
                         "fit_predict_split must return 5 or 6 values"
                     )
 
-                preds = test[["date", "ticker", TARGET, RET]].copy()
+                preds = test[["date", "ticker", target, RET]].copy()
                 preds["pred"] = pred_vals
                 preds["split_idx"] = s
                 if len(preds) != len(test):

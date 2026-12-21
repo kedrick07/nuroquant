@@ -21,6 +21,13 @@ def test_purge_and_embargo_around_every_validation_date():
         assert not np.isin(train, valid).any()
 
 
+def test_60_day_embargo_around_inner_validation_dates():
+    outer = np.arange(0, 400)
+    for train, valid in inner_splits(outer, 400, embargo=60):
+        for v in valid:
+            assert not ((train >= v - 5) & (train <= v + 60)).any()
+
+
 def test_gap_in_outer_train_keeps_calendar_positions():
     outer = np.r_[0:40, 100:140]
     folds = inner_splits(outer, 200)

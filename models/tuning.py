@@ -13,7 +13,7 @@ from models.lstm import fit_lstm, predict_lstm
 from models.lstm_data import (
     blocked_positions, select_date_batches, split_early_stopping_batches,
 )
-from models.runner import RET, TARGET, rank_ic_by_date
+from models.runner import RET, TARGET, TARGET_RET5_XS, rank_ic_by_date
 from models.tracking import SEEDS
 
 RIDGE_GRID = (1.0, 10.0, 100.0, 1_000.0, 10_000.0, 100_000.0)
@@ -82,9 +82,13 @@ def _aggregate_ic(rows, key_col):
     return mean_ic, valid
 
 
-def _inner_fold_frames(mr, calendar, outer_train_pos, weekly_dates, n_splits=4):
+def _inner_fold_frames(
+    mr, calendar, outer_train_pos, weekly_dates, n_splits=4, embargo=20
+):
     """Yield (fold_idx, tr_pos, tr_df, va_df) for inner purged CV."""
-    folds = inner_splits(outer_train_pos, len(calendar), n_splits=n_splits)
+    folds = inner_splits(
+        outer_train_pos, len(calendar), n_splits=n_splits, embargo=embargo
+    )
     weekly_dates = pd.DatetimeIndex(weekly_dates)
     for k, (tr_pos, va_pos) in enumerate(folds):
         tr = mr[mr["date"].isin(calendar[tr_pos])]
@@ -203,6 +207,16 @@ def xgb_model(config, seed):
     return XGBRegressor(**XGB_FIXED, **config, random_state=seed)
 
 
+def xgb_training_target(mr, target=TARGET):
+    """Return the XGBoost training target, clipping the registered XS target."""
+    if target not in (TARGET, TARGET_RET5_XS):
+        raise ValueError(f"unsupported XGBoost target {target!r}")
+    values = mr[target].to_numpy(dtype=np.float64)
+    if target == TARGET_RET5_XS:
+        return np.clip(values, -5.0, 5.0)
+    return values
+
+
 def xgb_complexity(config):
     """Sort key for ties: fewer trees, then shallower, then larger min_child_weight."""
     return (config["n_estimators"], config["max_depth"],
@@ -220,21 +234,23 @@ def add_macro(frame, tf):
 
 def select_xgb_config(mr, calendar, outer_train_pos, features,
                       weekly_dates, grid=XGB_GRID, seeds=XGB_SEEDS,
-                      macro_factory=None):
+                      macro_factory=None, target=TARGET, embargo=20):
     """Pick the config with the best mean weekly rank IC over inner folds and seeds.
 
     macro_factory (F2 only): callable returning a fresh FoldMacroTransformer,
     fit on each inner training fold's dates.
     """
     rows = []
-    for k, tr_pos, tr, va in _inner_fold_frames(mr, calendar, outer_train_pos, weekly_dates):
+    for k, tr_pos, tr, va in _inner_fold_frames(
+        mr, calendar, outer_train_pos, weekly_dates, embargo=embargo
+    ):
         if macro_factory is not None:
             tf = macro_factory().fit(calendar[tr_pos])
             tr, va = add_macro(tr, tf), add_macro(va, tf)
         for i, config in enumerate(grid):
             for seed in seeds:
                 model = xgb_model(config, seed)
-                model.fit(tr[features], tr[TARGET])
+                model.fit(tr[features], xgb_training_target(tr, target))
                 scored = va[["date", RET]].copy()
                 scored["pred"] = model.predict(va[features])
                 rows.append({

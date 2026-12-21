@@ -4,13 +4,16 @@ import numpy as np
 from pathlib import Path
 import xgboost
 
-from models.runner import PANEL_PATH, TARGET, run_cpcv_experiment
+from models.runner import (
+    PANEL_PATH, TARGET, TARGET_RET5_XS, run_cpcv_experiment,
+)
 from models.tracking import SEEDS
 from models.transform import (
     MACRO_PATH, RECIPE_PATH, FoldMacroTransformer, load_macro, load_recipe,
 )
 from models.tuning import (
     XGB_FIXED, XGB_GRID, add_macro, select_xgb_config, xgb_model,
+    xgb_training_target,
 )
 
 
@@ -28,14 +31,32 @@ def parse_xgb_args(argv=None):
         help="Optional comma-separated split indices for non-core runs",
     )
     parser.add_argument("--panel-path", type=Path, default=PANEL_PATH)
+    parser.add_argument(
+        "--target", choices=(TARGET, TARGET_RET5_XS), default=TARGET,
+        help="Training target",
+    )
+    parser.add_argument(
+        "--embargo", type=int, default=20,
+        help="CPCV and inner-fold embargo in trading days",
+    )
     args = parser.parse_args(argv)
     subset = [int(x) for x in args.splits.split(",")] if args.splits else None
-    return args.tier, args.family, args.variant, subset, args.panel_path
+    if args.embargo < 0:
+        parser.error("--embargo must be a non-negative integer")
+    return (
+        args.tier, args.family, args.variant, subset, args.panel_path,
+        args.target, args.embargo,
+    )
 
 
 def run_xgb(tier, family="core", variant="main", splits=None,
             panel_path=PANEL_PATH, macro_path=MACRO_PATH,
-            recipe_path=RECIPE_PATH, tracking_kwargs=None):
+            recipe_path=RECIPE_PATH, tracking_kwargs=None, target=TARGET,
+            embargo=20):
+    if target not in (TARGET, TARGET_RET5_XS):
+        raise ValueError(f"unsupported XGBoost target {target!r}")
+    if not isinstance(embargo, int) or embargo < 0:
+        raise ValueError("embargo must be a non-negative integer")
     recipe = factory = None
     if tier == "F2":
         recipe = load_recipe(recipe_path)
@@ -55,13 +76,13 @@ def run_xgb(tier, family="core", variant="main", splits=None,
 
         config, inner = select_xgb_config(
             mr, calendar, train_pos, features, weekly,
-            macro_factory=factory,
+            macro_factory=factory, target=target, embargo=embargo,
         )
         seed_preds = []
         models = []
         for seed in SEEDS:
             model = xgb_model(config, seed)
-            model.fit(train[features], train[TARGET])
+            model.fit(train[features], xgb_training_target(train, target))
             seed_preds.append(model.predict(test[features]))
             models.append(model)
 
@@ -101,13 +122,16 @@ def run_xgb(tier, family="core", variant="main", splits=None,
         panel_path=panel_path,
         tracking_kwargs=tracking_kwargs,
         data_paths={"macro": macro_path, "recipe": recipe_path} if tier == "F2" else None,
+        target=target,
+        embargo=embargo,
     )
 
 
 def main(argv=None):
-    tier, family, variant, subset, panel_path = parse_xgb_args(argv)
+    tier, family, variant, subset, panel_path, target, embargo = parse_xgb_args(argv)
     print("parent run:", run_xgb(
-        tier, family, variant, subset, panel_path=panel_path
+        tier, family, variant, subset, panel_path=panel_path, target=target,
+        embargo=embargo,
     ))
 
 
