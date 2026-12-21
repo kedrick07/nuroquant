@@ -544,3 +544,23 @@ completed trial counts toward N; N becomes 10 on completion.
 Motivation: FinBERT validation macro F1 was 0.516, below the 0.65 target.
 This scorer comparison helps distinguish weak sentiment measurement from
 weak ranking signal. The run is pending; no results are registered here.
+
+### 2026-12-20 — XGBoost F1 finbert-tone robustness result
+
+The pre-registered `xgboost_F1_tone` robustness trial FINISHED. Parent run
+`xgboost_F1_tone_robustness_20261220-2303`
+(`98a81635951f420ab86c5f077e686cfb`) used code commit `3d0f72d`,
+`counts_toward_N=true`, `git_dirty=false`, 28 splits, 18 features, seeds
+42, 43 and 44, and a splits hash beginning `b53636f3`. Runtime was 5m28s.
+The tone panel hash is
+`68fdcc5265d899824065b925ff567b4f132163165e7f694a188d2f6ade17bdef`;
+the primary panel hash begins `22c1c0f1`.
+
+Mean split weekly IC was -0.004421, equal to the child average. Thirteen of
+28 split ICs were positive. The 300-tree grid edge was selected in 21 of
+28 splits, compared with 22 of 28 in primary XGBoost F1. The finished-trial
+count is N = 10.
+
+This result is descriptive only. Formal comparison, including the
+pre-registered consistency criterion (same sign and overlapping confidence
+intervals), remains for Phase 4.
