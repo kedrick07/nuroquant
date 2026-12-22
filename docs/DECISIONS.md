@@ -584,3 +584,27 @@ For each trial, keep every setting not specified in its single-change
 description unchanged. Do not start a trial until its panel/target or split
 configuration is verified; `nvda_gap` must not run when it is a no-op, and
 `summary_extra` must not run before its text composition is recorded.
+
+### 2026-12-22 — XGBoost target and embargo robustness results
+
+The four pre-registered exploratory trials FINISHED, each with 28 FINISHED
+children, `counts_toward_N=true`, `git_dirty=false` and parent mean split
+weekly IC equal to the child mean to floating-point precision. All used git
+commit `9a2df290568cb52c71c7d0e7895f0ffc6fe8cd0a` and panel SHA-256
+`22c1c0f1dcdbc83dc2dcd08406ffdba452f61c2722aa7fe4292758d39e033f6d`.
+The 300-tree grid-edge counts come from the child run parameters.
+
+| Parent run | Parent ID | Mean split weekly IC | 300 trees |
+|---|---|---:|---:|
+| `xgboost_F0_target_ret5_xs_robustness_20261221-2217` | `3b7ad0cab6fb43778ad05301fd4bc561` | +0.012217 | 23/28 |
+| `xgboost_F1_target_ret5_xs_robustness_20261221-2223` | `23e92ebab4fb4f8ead1ac25c627d3040` | +0.005888 | 20/28 |
+| `xgboost_F0_embargo60_robustness_20261221-2229` | `046172e51f424281a1236357174aabc3` | +0.001653 | 26/28 |
+| `xgboost_F1_embargo60_robustness_20261221-2235` | `db13b87aaa1b4ae4aaeaea6238b06754` | -0.004888 | 20/28 |
+
+Target trials used splits SHA-256
+`b53636f3906a1f9136788a6e989b1d75d6d50aa46e095b6741f331a8089786e4`;
+embargo trials used
+`69eec147bb8d5fdd5010cf1c16d0197d0d2395948c43ff6e15adfa1e4c859420`.
+The finished-trial count is N = 14. These means are descriptive only;
+the pre-registered same-sign and overlapping-CI comparison remains for
+Phase 4.
