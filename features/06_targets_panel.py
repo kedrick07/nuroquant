@@ -14,6 +14,16 @@ F0 = ["ret_1", "ret_5", "ret_10", "ret_20", "ret_60", "sma20_ratio", "sma50_rati
       "macd_norm", "rsi14", "vol20", "logvol_ratio", "beta60"]
 F1 = ["sent_mean", "sent_ewm5", "sent_mom", "abn_count", "days_since_news", "has_news"]
 H = 5
+NVDA_GAP_MONTHS = (
+    "2020-07", "2020-08", "2020-10", "2020-12",
+    "2021-01", "2021-02", "2021-03", "2021-04",
+    "2021-05", "2021-06", "2021-07",
+)
+
+
+def nvda_gap_mask(panel):
+    return (panel["ticker"].eq("NVDA")
+            & panel["date"].dt.strftime("%Y-%m").isin(NVDA_GAP_MONTHS))
 
 
 def write_panel(panel, output_path):
@@ -42,6 +52,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--sentiment-suffix")
     parser.add_argument("--output-panel", type=Path, default=primary_panel)
+    parser.add_argument("--exclude-ticker", help="Exclude one ticker from a variant panel")
+    parser.add_argument(
+        "--mask-nvda-gap", action="store_true",
+        help="Mask NVDA sentiment during the registered gap months",
+    )
     args = parser.parse_args(argv)
 
     if args.sentiment_suffix is not None and not re.fullmatch(
@@ -57,11 +72,14 @@ def main(argv=None):
         for arg in argv
     )
     if output_resolved == primary_resolved and (
-        args.sentiment_suffix is not None or output_was_explicit
+        args.sentiment_suffix is not None or args.exclude_ticker is not None
+        or args.mask_nvda_gap or output_was_explicit
     ):
         parser.error("a variant panel must not use the primary panel path")
     if output_panel.exists() or output_panel.is_symlink():
         parser.error(f"output panel already exists: {output_panel}")
+    if args.mask_nvda_gap and args.exclude_ticker == "NVDA":
+        parser.error("cannot mask NVDA when it is excluded")
 
     p = pd.read_csv(OHLCV, parse_dates=["date"]).sort_values(["ticker", "date"])
     px = p.pivot(index="date", columns="ticker", values="close").sort_index()
@@ -74,6 +92,22 @@ def main(argv=None):
     if args.sentiment_suffix is not None:
         f1_name += f"_{args.sentiment_suffix}"
     f1 = pd.read_parquet(FEATURES_OUT / f"{f1_name}.parquet")
+    universe = set(f0["ticker"].dropna())
+    if universe != set(p["ticker"].dropna()):
+        raise ValueError("price and feature ticker universes must match")
+    original_valid_dates = t.groupby("date")["target_ret5"].count().eq(len(universe))
+    if args.exclude_ticker is not None:
+        if args.exclude_ticker not in universe:
+            parser.error(f"ticker not present in feature panel: {args.exclude_ticker}")
+        universe.remove(args.exclude_ticker)
+        p = p[p["ticker"] != args.exclude_ticker]
+        t = t[t["ticker"] != args.exclude_ticker]
+        f0 = f0[f0["ticker"] != args.exclude_ticker]
+        f1 = f1[f1["ticker"] != args.exclude_ticker]
+        vol = vol[vol["ticker"] != args.exclude_ticker]
+    n_tickers = len(universe)
+    if n_tickers < 2:
+        raise ValueError("panel must contain at least two tickers")
     panel = (f0.merge(f1, on=["date", "ticker"], validate="1:1")
                .merge(t, on=["date", "ticker"], how="left", validate="1:1")
                .merge(vol, on=["date", "ticker"], validate="1:1"))
@@ -81,9 +115,11 @@ def main(argv=None):
 
     g = panel.groupby("date")["target_ret5"]
     nvalid = g.transform("count")
-    valid = nvalid == 30
+    valid = nvalid == n_tickers
+    if args.exclude_ticker is not None:
+        valid &= panel["date"].map(original_valid_dates).fillna(False)
     panel["target_ret5"] = panel["target_ret5"].where(valid)
-    rk = (panel.groupby("date")["target_ret5"].rank(method="average") - 0.5) / 30 - 0.5
+    rk = (panel.groupby("date")["target_ret5"].rank(method="average") - 0.5) / n_tickers - 0.5
     panel["target_rank"] = rk.where(valid)
     xm = panel.groupby("date")["target_ret5"].transform("mean")
     panel["target_ret5_xs"] = ((panel["target_ret5"] - xm) / (panel["vol20_raw"] * np.sqrt(H))).where(valid)
@@ -91,7 +127,9 @@ def main(argv=None):
     panel = panel.drop(columns="vol20_raw").sort_values(["date", "ticker"]).reset_index(drop=True)
 
     assert not panel.duplicated(["date", "ticker"]).any()
-    assert (panel.groupby("date")["ticker"].nunique() == 30).all()
+    assert panel.groupby("date")["ticker"].agg(set).map(
+        lambda tickers: tickers == universe
+    ).all()
     assert panel[F0 + F1].notna().all().all()
     assert panel["date"].min() == FIRST_LSTM_INPUT_DATE
 
@@ -113,6 +151,13 @@ def main(argv=None):
     macro = pd.read_parquet(FEATURES_OUT / "f2_macro_raw.parquet")
     assert set(panel["date"]) <= set(macro["date"])
     assert macro.drop(columns="date").notna().all().all()
+
+    if args.mask_nvda_gap:
+        gap = nvda_gap_mask(panel)
+        if not gap.any():
+            raise ValueError("no NVDA rows found in the registered gap months")
+        panel.loc[gap, F1] = np.nan
+        print("masked NVDA gap rows", int(gap.sum()))
 
     output_panel.parent.mkdir(parents=True, exist_ok=True)
     write_panel(panel, output_panel)
