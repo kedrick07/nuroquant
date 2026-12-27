@@ -8,6 +8,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 
+from features.nvda_gap import nvda_gap_mask
 from models.cpcv import load_calendar, make_combos, make_groups, split_positions
 from models.tracking import (
     FAMILY_COUNTS, child_run, file_sha256, parent_run, setup, splits_sha256,
@@ -52,7 +53,7 @@ def split_frames(panel, calendar, train_pos, test_pos):
     return tr, te
 
 
-def validate_model_rows(mr, features, target=TARGET):
+def validate_model_rows(mr, features, target=TARGET, allow_nan_sentiment=False):
     """Reject incomplete cross-sections and non-finite model inputs."""
     if mr.empty or mr[["date", "ticker"]].isna().any().any():
         raise ValueError("model rows must have dates and tickers")
@@ -61,7 +62,18 @@ def validate_model_rows(mr, features, target=TARGET):
     tickers = mr.groupby("date")["ticker"].agg(frozenset)
     if not tickers.map(lambda group: group == tickers.iloc[0]).all():
         raise ValueError("model dates must have the same ticker universe")
-    if not np.isfinite(mr[features + [target, RET]].to_numpy()).all():
+    if allow_nan_sentiment:
+        if not set(F1_EXTRA).issubset(features):
+            raise ValueError("the NVDA gap mask requires all six sentiment features")
+        gap = nvda_gap_mask(mr)
+        if gap.sum() != 232 or not mr[F1_EXTRA].isna().eq(gap, axis=0).all().all():
+            raise ValueError("sentiment NaNs must match exactly the 232 NVDA gap rows")
+        finite_columns = [c for c in features if c not in F1_EXTRA] + [target, RET]
+        finite = (np.isfinite(mr[finite_columns].to_numpy()).all()
+                  and not np.isinf(mr[F1_EXTRA].to_numpy()).any())
+    else:
+        finite = np.isfinite(mr[features + [target, RET]].to_numpy()).all()
+    if not finite:
         raise ValueError("model rows contain non-finite features or targets")
     return len(tickers.iloc[0])
 
@@ -128,6 +140,7 @@ def run_cpcv_experiment(
     data_paths=None,
     target=TARGET,
     embargo=20,
+    allow_nan_sentiment=False,
 ):
     """Shared CPCV outer-loop runner with validation and MLflow logging."""
     if tier not in allowed_tiers:
@@ -142,7 +155,9 @@ def run_cpcv_experiment(
     features = tier_features(tier, recipe)
     split_indices = _validate_splits(splits, len(combos), family)
     panel_features = tier_features("F1" if tier == "F2" else tier)
-    n_stocks = validate_model_rows(mr, panel_features, target=target)
+    n_stocks = validate_model_rows(
+        mr, panel_features, target=target, allow_nan_sentiment=allow_nan_sentiment
+    )
     splits_hash = splits_sha256(
         model_pos, groups, combos, len(calendar), embargo=embargo
     )

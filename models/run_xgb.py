@@ -39,24 +39,30 @@ def parse_xgb_args(argv=None):
         "--embargo", type=int, default=20,
         help="CPCV and inner-fold embargo in trading days",
     )
+    parser.add_argument(
+        "--allow-nan-sentiment", action="store_true",
+        help="Allow the registered 232-row NVDA gap sentiment mask (F1 only)",
+    )
     args = parser.parse_args(argv)
     subset = [int(x) for x in args.splits.split(",")] if args.splits else None
     if args.embargo < 0:
         parser.error("--embargo must be a non-negative integer")
     return (
         args.tier, args.family, args.variant, subset, args.panel_path,
-        args.target, args.embargo,
+        args.target, args.embargo, args.allow_nan_sentiment,
     )
 
 
 def run_xgb(tier, family="core", variant="main", splits=None,
             panel_path=PANEL_PATH, macro_path=MACRO_PATH,
             recipe_path=RECIPE_PATH, tracking_kwargs=None, target=TARGET,
-            embargo=20):
+            embargo=20, allow_nan_sentiment=False):
     if target not in (TARGET, TARGET_RET5_XS):
         raise ValueError(f"unsupported XGBoost target {target!r}")
     if not isinstance(embargo, int) or embargo < 0:
         raise ValueError("embargo must be a non-negative integer")
+    if allow_nan_sentiment and tier != "F1":
+        raise ValueError("allow_nan_sentiment is only supported for F1")
     recipe = factory = None
     if tier == "F2":
         recipe = load_recipe(recipe_path)
@@ -116,6 +122,7 @@ def run_xgb(tier, family="core", variant="main", splits=None,
             "grid": str([config_name(c) for c in XGB_GRID]),
             "inner_folds": 4,
             "selection_metric": "mean_weekly_rank_ic",
+            "allow_nan_sentiment": allow_nan_sentiment,
         },
         fit_predict_split=fit_predict_split,
         recipe=recipe,
@@ -124,14 +131,16 @@ def run_xgb(tier, family="core", variant="main", splits=None,
         data_paths={"macro": macro_path, "recipe": recipe_path} if tier == "F2" else None,
         target=target,
         embargo=embargo,
+        allow_nan_sentiment=allow_nan_sentiment,
     )
 
 
 def main(argv=None):
-    tier, family, variant, subset, panel_path, target, embargo = parse_xgb_args(argv)
+    (tier, family, variant, subset, panel_path, target, embargo,
+     allow_nan_sentiment) = parse_xgb_args(argv)
     print("parent run:", run_xgb(
         tier, family, variant, subset, panel_path=panel_path, target=target,
-        embargo=embargo,
+        embargo=embargo, allow_nan_sentiment=allow_nan_sentiment,
     ))
 
 

@@ -1,6 +1,13 @@
+import pickle
+
 import numpy as np
 import pandas as pd
 import pytest
+from mlflow.tracking import MlflowClient
+from features.nvda_gap import NVDA_GAP_MONTHS, nvda_gap_mask
+from models.runner import (
+    F0, F1_EXTRA, rank_ic_by_date, validate_model_rows, weekly_eval_dates,
+)
 from models.transform import FoldMacroTransformer
 from models.tuning import add_macro, inner_splits
 from models import run_xgb
@@ -62,19 +69,178 @@ def test_cli_passes_variant_panel_path_to_xgb_runner(monkeypatch, tmp_path):
     run_xgb.main([
         "F1", "robustness", "tone", "0",
         "--panel-path", str(panel_path),
-        "--target", TARGET_RET5_XS, "--embargo", "60",
+        "--target", TARGET_RET5_XS, "--embargo", "60", "--allow-nan-sentiment",
     ])
 
     assert captured["args"] == ("F1", "robustness", "tone", [0])
     assert captured["kwargs"]["panel_path"] == panel_path
     assert captured["kwargs"]["target"] == TARGET_RET5_XS
     assert captured["kwargs"]["embargo"] == 60
+    assert captured["kwargs"]["allow_nan_sentiment"] is True
 
 
 def test_xgb_cli_panel_path_defaults_to_existing_default():
     parsed = run_xgb.parse_xgb_args(["F1", "smoke", "main"])
     assert parsed[4] == run_xgb.PANEL_PATH
-    assert parsed[5:] == (TARGET, 20)
+    assert parsed[5:] == (TARGET, 20, False)
+
+
+@pytest.fixture
+def nvda_gap_panel():
+    dates = pd.bdate_range("2019-01-01", "2022-12-30")
+    gap_dates = dates[dates.strftime("%Y-%m").isin(NVDA_GAP_MONTHS)]
+    dates = dates[~dates.isin(gap_dates[232:])]
+    tickers = ["NVDA", "A", "B", "C"]
+    rng = np.random.default_rng(42)
+    panel = pd.DataFrame({
+        "date": np.repeat(dates, len(tickers)),
+        "ticker": np.tile(tickers, len(dates)),
+        "model_row": True,
+    })
+    for column in F0 + F1_EXTRA:
+        panel[column] = rng.normal(size=len(panel))
+    panel[RET] = panel[F0[0]] + rng.normal(scale=0.1, size=len(panel))
+    panel[TARGET] = panel.groupby("date")[RET].rank() / len(tickers) - 0.5
+    panel.loc[nvda_gap_mask(panel), F1_EXTRA] = np.nan
+    return panel.sort_values(["date", "ticker"]).reset_index(drop=True)
+
+
+def test_nvda_gap_requires_explicit_opt_in(nvda_gap_panel):
+    features = F0 + F1_EXTRA
+    with pytest.raises(ValueError, match="non-finite"):
+        validate_model_rows(nvda_gap_panel, features)
+    assert validate_model_rows(
+        nvda_gap_panel, features, allow_nan_sentiment=True
+    ) == 4
+
+
+@pytest.mark.parametrize("defect", [
+    "target", "return", "f0", "other_ticker", "other_month", "partial",
+    "missing_gap_row", "missing_date", "infinity",
+])
+def test_nvda_gap_opt_in_rejects_other_nonfinite_or_incomplete_masks(
+    nvda_gap_panel, defect,
+):
+    frame = nvda_gap_panel
+    gap = nvda_gap_mask(frame)
+    outside = frame["ticker"].eq("NVDA") & ~gap
+    if defect == "target":
+        frame.loc[gap, TARGET] = np.nan
+    elif defect == "return":
+        frame.loc[gap, RET] = np.nan
+    elif defect == "f0":
+        frame.loc[gap, F0[0]] = np.nan
+    elif defect == "other_ticker":
+        frame.loc[frame["ticker"].eq("A") & frame["date"].eq(
+            frame.loc[gap, "date"].iloc[0]
+        ), F1_EXTRA[0]] = np.nan
+    elif defect == "other_month":
+        frame.loc[outside.idxmax(), F1_EXTRA[0]] = np.nan
+    elif defect == "partial":
+        frame.loc[gap.idxmax(), F1_EXTRA[0]] = 0.0
+    elif defect == "missing_gap_row":
+        frame.loc[gap.idxmax(), F1_EXTRA] = 0.0
+    elif defect == "missing_date":
+        frame.drop(frame[frame["date"].eq(frame.loc[gap, "date"].iloc[0])].index,
+                   inplace=True)
+    else:
+        frame.loc[outside.idxmax(), F1_EXTRA[0]] = np.inf
+    with pytest.raises(ValueError):
+        validate_model_rows(frame, F0 + F1_EXTRA, allow_nan_sentiment=True)
+
+
+def test_nvda_gap_rejected_for_other_tiers():
+    for tier in ("F0", "F2"):
+        with pytest.raises(ValueError, match="only supported for F1"):
+            run_xgb.run_xgb(tier, allow_nan_sentiment=True)
+
+
+def test_nvda_gap_xgb_inner_outer_and_weekly_predictions(
+    nvda_gap_panel, monkeypatch, tmp_path,
+):
+    panel_path = tmp_path / "panel.parquet"
+    nvda_gap_panel.to_parquet(panel_path, index=False)
+    observed = {"inner_fit": [], "inner_predict": [],
+                "outer_fit": [], "outer_predict": []}
+    original_model = tuning_module.xgb_model
+    original_select = tuning_module.select_xgb_config
+
+    def recorder(phase):
+        def make_model(config, seed):
+            model = original_model(config, seed)
+
+            class RecordingModel:
+                def fit(self, features, target):
+                    observed[f"{phase}_fit"].append(features.copy())
+                    model.fit(features, target)
+                    return self
+
+                def predict(self, features):
+                    observed[f"{phase}_predict"].append(features.copy())
+                    return model.predict(features)
+
+                def __reduce__(self):
+                    return pickle.loads, (pickle.dumps(model),)
+
+            return RecordingModel()
+        return make_model
+
+    def select_small_grid(*args, **kwargs):
+        result = original_select(
+            *args, **kwargs,
+            grid=[{"max_depth": 2, "n_estimators": 20, "min_child_weight": 1}],
+            seeds=(42,),
+        )
+        return result
+
+    monkeypatch.setattr(tuning_module, "xgb_model", recorder("inner"))
+    monkeypatch.setattr(run_xgb, "xgb_model", recorder("outer"))
+    monkeypatch.setattr(run_xgb, "select_xgb_config", select_small_grid)
+    monkeypatch.setattr(run_xgb, "SEEDS", (42,))
+    monkeypatch.setattr(run_xgb, "XGB_GRID", [
+        {"max_depth": 2, "n_estimators": 20, "min_child_weight": 1},
+    ])
+    run_id = run_xgb.run_xgb(
+        "F1", family="smoke", variant="nvda_gap", splits=[3],
+        panel_path=panel_path, allow_nan_sentiment=True,
+        tracking_kwargs={"db_path": tmp_path / "test.db",
+                         "artifact_dir": tmp_path / "art", "experiment": "test"},
+    )
+    for frames in observed.values():
+        assert frames
+        assert any(frame[F1_EXTRA].isna().any().any() for frame in frames)
+        for frame in frames:
+            pd.testing.assert_frame_equal(
+                frame, nvda_gap_panel.loc[frame.index, F0 + F1_EXTRA]
+            )
+    client = MlflowClient()
+    parent = client.get_run(run_id)
+    assert parent.data.params["allow_nan_sentiment"] == "True"
+    children = client.search_runs(
+        [parent.info.experiment_id],
+        filter_string=f"tags.`mlflow.parentRunId` = '{run_id}'",
+    )
+    assert len(children) == 1
+    child = children[0]
+    predictions = pd.read_parquet(client.download_artifacts(
+        child.info.run_id, "predictions/predictions.parquet"
+    ))
+    expected_test = observed["outer_predict"][0]
+    assert len(predictions) == len(expected_test)
+    assert np.isfinite(predictions["pred"]).all()
+    assert nvda_gap_mask(predictions).any()
+    expected_rows = nvda_gap_panel.loc[expected_test.index, ["date", "ticker"]]
+    pd.testing.assert_frame_equal(
+        predictions[["date", "ticker"]], expected_rows.reset_index(drop=True)
+    )
+    calendar = pd.DatetimeIndex(nvda_gap_panel["date"].drop_duplicates())
+    weekly = weekly_eval_dates(calendar, np.arange(len(calendar)))
+    weekly_predictions = predictions[predictions["date"].isin(weekly)]
+    assert nvda_gap_mask(weekly_predictions).any()
+    assert weekly_predictions.groupby("date").size().eq(4).all()
+    assert child.data.metrics["mean_weekly_ic"] == pytest.approx(
+        rank_ic_by_date(weekly_predictions).mean()
+    )
 
 
 def test_xgb_runner_passes_target_and_embargo(monkeypatch):

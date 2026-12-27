@@ -10,22 +10,15 @@ try:
 except ImportError:
     from config import *
 
+try:
+    from features.nvda_gap import NVDA_GAP_MONTHS, nvda_gap_mask
+except ModuleNotFoundError:
+    from nvda_gap import NVDA_GAP_MONTHS, nvda_gap_mask
+
 F0 = ["ret_1", "ret_5", "ret_10", "ret_20", "ret_60", "sma20_ratio", "sma50_ratio",
       "macd_norm", "rsi14", "vol20", "logvol_ratio", "beta60"]
 F1 = ["sent_mean", "sent_ewm5", "sent_mom", "abn_count", "days_since_news", "has_news"]
 H = 5
-NVDA_GAP_MONTHS = (
-    "2020-07", "2020-08", "2020-10", "2020-12",
-    "2021-01", "2021-02", "2021-03", "2021-04",
-    "2021-05", "2021-06", "2021-07",
-)
-
-
-def nvda_gap_mask(panel):
-    return (panel["ticker"].eq("NVDA")
-            & panel["date"].dt.strftime("%Y-%m").isin(NVDA_GAP_MONTHS))
-
-
 def write_panel(panel, output_path):
     created = None
     try:
