@@ -661,3 +661,48 @@ Both used `counts_toward_N=false`, `git_dirty=false`, commit `ffb138e`,
 splits hash `b53636f3...`, panel hash `22c1c0f1...`, `target_rank` and a
 20-day embargo. F0 used 12 features and F1 used 18. The reported combined
 runtime was 1m47s. N remains 17.
+
+### 2026-12-27 — Pre-registration: XGBoost F1 summary-extra robustness
+
+Pre-register one exploratory trial, `xgboost_F1_summary_extra`, family
+`robustness`, F1 only. For FNSPID, score the title followed by `. ` and
+`summary_extra` when the summary is non-empty; otherwise score the title
+alone. NYT headline-plus-abstract text is unchanged. Preserve `news_id` and
+the existing feature dates.
+
+Use ProsusAI/finbert revision `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031`,
+`max_length=160` and score `p_pos - p_neg`. Keep FNSPID t+1 alignment, F1
+feature construction, XGBoost grid, seeds, splits, tuning, target and embargo
+unchanged. Title comes first. The retained FNSPID title-only inputs had 0%
+truncation; with the appended summary, 37,786 of 139,075 inputs (27.17%)
+exceed 160 tokens. For these retained titles, truncation cuts the summary
+tail, not the title.
+
+Summary availability is uneven: by publication year it is 61.28% in 2019,
+74.83% in 2020 and 100% in each of 2021–2023; META is 0%. This is a known
+year and ticker confound, so any result cannot be attributed to text content
+alone.
+
+Use isolated outputs: `data/features/finbert_scores_summary_extra.parquet`,
+`results/finbert_summary_extra_run.json`,
+`data/features/f1_sent_raw_summary_extra.parquet`,
+`data/features/f1_sent_ranked_summary_extra.parquet` and
+`data/features/panel_phase2_summary_extra.parquet`. Do not overwrite primary
+files. Record the scores-file SHA-256 in the scoring metadata and log it with
+the trial.
+
+**Provenance gate:** The project copy of the FNSPID paper was not found in
+the workspace. The public paper, Dong et al., section 3.1 and appendix A.2
+([arXiv 2402.06698](https://arxiv.org/html/2402.06698)), says LSA summaries
+were generated from scraped article text after raw-data collection.
+It does not establish that each scraped article was the version available at
+its publication time. Contemporaneity is therefore unverified; post-date
+information has not been ruled out. Before scoring, establish and record
+whether the summaries use only information available at the article date.
+If they use later information, stop and report; do not score. Do not score
+while contemporaneity remains unverified.
+
+Verify the one-to-one mapping to retained articles and the variant panel
+before the run. The completed trial counts toward N. Report results
+descriptively; assess consistency with primary F1 in Phase 4 using the
+pre-registered same-sign and overlapping-confidence-interval criterion.
