@@ -646,3 +646,18 @@ The finished-trial count is N = 17. These results are descriptive only;
 the pre-registered same-sign and overlapping-CI comparison remains for
 Phase 4. The `summary_extra` trial remains pending; its text composition has
 not yet been recorded.
+
+### 2026-12-27 — Random Forest F0/F1 smoke dry runs
+
+The two-split pipeline checks FINISHED on splits 0 and 1, with two FINISHED
+children per parent. They are not results.
+
+| Tier | Parent run | Parent ID | Mean split weekly IC |
+|---|---|---|---:|
+| F0 | `random_forest_F0_dry_smoke_20261227-2200` | `61e8de5393c743fbb16b5c6f35b39eda` | +0.016051 |
+| F1 | `random_forest_F1_dry_smoke_20261227-2201` | `acd4969f827247179043145301af278b` | +0.005907 |
+
+Both used `counts_toward_N=false`, `git_dirty=false`, commit `ffb138e`,
+splits hash `b53636f3...`, panel hash `22c1c0f1...`, `target_rank` and a
+20-day embargo. F0 used 12 features and F1 used 18. The reported combined
+runtime was 1m47s. N remains 17.

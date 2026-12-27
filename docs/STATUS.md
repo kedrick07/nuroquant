@@ -16,7 +16,7 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: R2 Random Forest dry run on two splits.
+- Next action: record the `summary_extra` text composition (R4), then R5 close-out.
 - As of 2026-12-27, finished-trial count N = 17 (fresh store): nine core trials, finbert-tone F1, `target_ret5_xs` F0/F1, `embargo60` F0/F1, `no_meta` F0/F1 and `nvda_gap` F1. Parent run names and means are in the Decision Log. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F1 finbert-tone -0.004421, XGBoost F2 -0.006934, LSTM F0 -0.01451, LSTM F1 -0.01263.
 - LSTM core runs used commit `798f793`, with 28 FINISHED children per tier (56 total); both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s. Parent and child means agree to about 1e-17: F0 -0.014512 and F1 -0.012629 (rounded). F0 has 12 features and F1 18; seeds are 42, 43, 44, device is `cuda`, `git_dirty=false` and splits hash begins `b53636f3`.
@@ -52,7 +52,7 @@ Single place for current state. Update after every major change. The checklist i
 - [x] RF tuning in `models/tuning.py` (4 inner purged folds, weekly rank IC, 3 seeds, ties to the simpler config)
 - [x] Tuning tests: selection, no-leak, determinism, tie-break, grid pin
 - [x] `models/run_rf.py` as a callback on `run_cpcv_experiment`
-- [ ] Dry run on 2 splits — not run; core runs verified instead
+- [x] Dry run on 2 splits — F0/F1 completed 2026-12-27; pipeline check only
 - [x] RF F0 core run, verified in the fresh store
 - [x] RF F1 core run, verified in the fresh store (N = 7)
 - [x] Results logged 2026-12-11; fresh MLflow store backed up (RF grid-edge selections not in context)
@@ -95,6 +95,7 @@ Single place for current state. Update after every major change. The checklist i
 - TFT stretch run; thesis, poster, presentation.
 
 ## Notes and risks
+- 2026-12-27: Random Forest F0/F1 smoke dry runs FINISHED on splits 0 and 1, with two FINISHED children each. F0 parent `61e8de5393c743fbb16b5c6f35b39eda` (`random_forest_F0_dry_smoke_20261227-2200`) had mean split weekly IC +0.016051; F1 parent `acd4969f827247179043145301af278b` (`random_forest_F1_dry_smoke_20261227-2201`) had +0.005907. Both used `counts_toward_N=false`, `git_dirty=false`, commit `ffb138e`, splits hash `b53636f3...`, panel hash `22c1c0f1...`, `target_rank` and 20-day embargo; F0/F1 used 12/18 features. Reported combined runtime was 1m47s. N remains 17. This was a pipeline check, not a result.
 - 2026-12-10 audit: the supersedes/canonical workflow was dropped the same day in favour of a fresh MLflow store (see `docs/DECISIONS.md`). Seven fresh-store core reruns, including RF F0/F1, were verified on 2026-12-11.
 - The model panel has 30 tickers on each of 1,193 model dates, finite model inputs and exact 5-day return/rank alignment. The six source files match the Phase 2 snapshot. This is input QA, not a new model run or evidence of predictive performance.
 - One negative audit test opened the default MLflow store before the clean-tree guard stopped it. No run was created; whether opening the store caused any SQLite writes was not checked. Subsequent tests use temporary stores.
