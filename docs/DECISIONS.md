@@ -706,3 +706,22 @@ Verify the one-to-one mapping to retained articles and the variant panel
 before the run. The completed trial counts toward N. Report results
 descriptively; assess consistency with primary F1 in Phase 4 using the
 pre-registered same-sign and overlapping-confidence-interval criterion.
+
+### 2026-12-27 — Summary-extra provenance assumption
+
+This decision supersedes the provenance gate above: contemporaneity is an
+accepted assumption and limitation, not a block on scoring. The
+[FNSPID paper](https://arxiv.org/html/2402.06698), section 3.1 and appendix
+A.2, describes collecting article text from URLs and then using four
+extractive Sumy summarizers (LexRank, Luhn, LSA and TextRank), with a
+three-sentence target and a weight model emphasizing the related stock.
+Extractive summaries select sentences from the scraped article body rather
+than adding outside information. This does not establish when the scraped
+body became available: it may include post-publication revisions. That risk
+is unverifiable for this dataset and is accepted as a limitation, not as
+evidence that the summaries are contemporaneous.
+
+The extract script maps FNSPID `Lsa_summary` to `summary_extra` in
+`data/news/fnspid/processed/fnspid_final30.csv`. The summarizer for this
+trial is therefore LSA and that choice is fixed. The registered composition,
+alignment, scoring, output paths and descriptive-only analysis are unchanged.
