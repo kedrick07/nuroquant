@@ -615,3 +615,5 @@ embargo trials used
 The finished-trial count is N = 14. These means are descriptive only;
 the pre-registered same-sign and overlapping-CI comparison remains for
 Phase 4.
+
+2026-12-27: The runner needed `--allow-nan-sentiment` to execute the pre-registered NVDA gap mask unchanged; its registered definition is unchanged.
