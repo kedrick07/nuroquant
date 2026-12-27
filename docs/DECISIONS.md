@@ -580,6 +580,13 @@ the same sign and overlapping confidence intervals.
 | `nvda_gap` | F1 only | In a separate F1 panel, set NVDA sentiment features to NaN in the gap months. If they are already NaN, log the no-op and do not run. |
 | `summary_extra` | F1 only | Add FNSPID `summary_extra` to the text composition. Decide and record the exact composition before its run. |
 
+2026-12-27 clarification for `nvda_gap` (F1 only): mask NVDA rows only in
+the 11 zero-news months 2020-07, 2020-08, 2020-10, 2020-12 and
+2021-01 through 2021-07. The sparse months 2020-09 and 2020-11 are not
+masked. Set all six F1 sentiment columns to NaN on those rows: `sent_mean`,
+`sent_ewm5`, `sent_mom`, `abn_count`, `days_since_news` and `has_news`.
+Thus `has_news` is NaN, not 0, on masked rows.
+
 For each trial, keep every setting not specified in its single-change
 description unchanged. Do not start a trial until its panel/target or split
 configuration is verified; `nvda_gap` must not run when it is a no-op, and
