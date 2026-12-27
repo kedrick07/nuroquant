@@ -617,3 +617,32 @@ the pre-registered same-sign and overlapping-CI comparison remains for
 Phase 4.
 
 2026-12-27: The runner needed `--allow-nan-sentiment` to execute the pre-registered NVDA gap mask unchanged; its registered definition is unchanged.
+
+### 2026-12-27 — XGBoost META and NVDA gap robustness results
+
+The three pre-registered exploratory trials FINISHED, each with 28 FINISHED
+children, `counts_toward_N=true`, `git_dirty=false` and parent mean split
+weekly IC equal to the child mean to floating-point precision. Each used a
+splits hash beginning `b53636f3`. The 300-tree grid-edge counts below come
+from the child run parameters in the read-only MLflow store.
+
+| Parent run | Parent ID | Mean split weekly IC | Positive splits | 300 trees |
+|---|---|---:|---:|---:|
+| `xgboost_F0_no_meta_robustness_20261227-2114` | `42d7e95fec5846e1abab67fafde25424` | +0.006812 | 17/28 | 26/28 |
+| `xgboost_F1_no_meta_robustness_20261227-2119` | `b61a40e183a54db3a4f072ddaa15e3e8` | -0.003433 | 12/28 | 22/28 |
+| `xgboost_F1_nvda_gap_robustness_20261227-2134` | `48f060449da644088191f3a274b66aec` | -0.002771 | 12/28 | 21/28 |
+
+Both `no_meta` runs used commit `059edbf` and panel SHA-256
+`8c21aa86cf625f11128bc033b36d226296e16d3a57c0e7c7e328038cf80e993e`.
+The `nvda_gap` run used commit `53aa136`, panel SHA-256
+`f0c322383ec0a26d7997851a560a21ac358c1529b216558de245cb47740678e2`
+and `allow_nan_sentiment=True`; all six sentiment columns were masked on
+232 NVDA model rows. The first `nvda_gap` attempt was rejected by the
+validator because of the registered NaN mask; no model was trained and no
+run was recorded. Commit `53aa136` fixed the runner with an explicit opt-in,
+without changing the registered mask.
+
+The finished-trial count is N = 17. These results are descriptive only;
+the pre-registered same-sign and overlapping-CI comparison remains for
+Phase 4. The `summary_extra` trial remains pending; its text composition has
+not yet been recorded.

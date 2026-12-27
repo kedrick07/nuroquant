@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-22
+Last updated: 2026-12-27
 
 Single place for current state. Update after every major change. The checklist is fixed: new work is a note in `docs/DECISIONS.md`, not a new item, unless the frozen design changes.
 
@@ -16,8 +16,8 @@ Single place for current state. Update after every major change. The checklist i
 | 7 | Cloud deployment | Cut |
 
 ## Active state
-- Next action: inspect NVDA gap-month sentiment and implement Batch 2 variant panel options with synthetic tests; no new real-data runs yet.
-- As of 2026-12-22, finished-trial count N = 14 (fresh store): nine core trials, finbert-tone F1, `target_ret5_xs` F0/F1 and `embargo60` F0/F1. Parent run names and means are in the Decision Log. Earlier N = 5 parents are in the archived legacy store.
+- Next action: R2 Random Forest dry run on two splits.
+- As of 2026-12-27, finished-trial count N = 17 (fresh store): nine core trials, finbert-tone F1, `target_ret5_xs` F0/F1, `embargo60` F0/F1, `no_meta` F0/F1 and `nvda_gap` F1. Parent run names and means are in the Decision Log. Earlier N = 5 parents are in the archived legacy store.
 - Mean split weekly IC (descriptive only): Ridge F0 -0.019, Ridge F1 -0.018, XGBoost F0 +0.005, XGBoost F1 -0.004, XGBoost F1 finbert-tone -0.004421, XGBoost F2 -0.006934, LSTM F0 -0.01451, LSTM F1 -0.01263.
 - LSTM core runs used commit `798f793`, with 28 FINISHED children per tier (56 total); both have `counts_toward_N=true`. F0 parent `d10ac3d73ea44caba89cbfc464a00b45` (`lstm_F0_main_core_20261218-2223`) took 75m53s. F1 parent `b1a8caaec8b14c11b5c17a5be8355a4a` (`lstm_F1_main_core_20261219-1952`) took 69m44s. Parent and child means agree to about 1e-17: F0 -0.014512 and F1 -0.012629 (rounded). F0 has 12 features and F1 18; seeds are 42, 43, 44, device is `cuda`, `git_dirty=false` and splits hash begins `b53636f3`.
 - Branches before this status edit: `dev` = a9f685f; current work is on `feat/run-names`. All seven fresh-store core reruns used `cda53d3`; the earlier model-specific run commits describe legacy-store runs. `origin/main` = 97729b7 (local `main` is behind). Tags: phase1-complete (ae19c97), phase2-complete (c80280a).
@@ -72,11 +72,11 @@ Single place for current state. Update after every major change. The checklist i
 **R4 Robustness (XGBoost F0/F1, each logged and counted toward N)**
 - [x] Parameterize `features/04_sentiment_features.py` (scores file, output suffix); never overwrite primary F1 files
 - [x] finbert-tone (F1 only) — completed and logged 2026-12-20 (N = 10)
-- [ ] Mask NVDA gap months
-- [ ] Exclude META
+- [x] Mask NVDA gap months — F1 completed and logged 2026-12-27
+- [x] Exclude META — F0/F1 completed and logged 2026-12-27
 - [x] `target_ret5_xs` — F0/F1 completed and logged 2026-12-22
 - [x] 60-day embargo — F0/F1 completed and logged 2026-12-22
-- [ ] `summary_extra` (F1 only)
+- [ ] `summary_extra` (F1 only) — text composition not yet recorded
 
 **R5 Close-out**
 - [ ] Extend `models/phase3_qa.py` to RF and LSTM, splits hash, seeds (empty for Ridge) and git_dirty false
@@ -106,6 +106,7 @@ Single place for current state. Update after every major change. The checklist i
 - `features/06_targets_panel.py` can read suffixed sentiment features and write a separate panel; `models/run_xgb.py` accepts `--panel-path`. The runner hashes the exact panel supplied. These paths were covered with synthetic data before the tone panel and its XGBoost robustness run were produced.
 - FinBERT-tone F1 robustness parent `98a81635951f420ab86c5f077e686cfb` FINISHED on 2026-12-20 (run name `xgboost_F1_tone_robustness_20261220-2303`); mean split weekly IC -0.004421, 13/28 splits positive. Parent equals child average; 300 trees selected in 21/28 splits (primary F1: 22/28). Run used 28 splits, 18 features, seeds 42/43/44, `git_dirty=false`, and run commit `3d0f72d`. Tone panel SHA-256 `68fdcc5265d899824065b925ff567b4f132163165e7f694a188d2f6ade17bdef`; primary panel hash starts `22c1c0f1`. Runtime 5m28s. Descriptive only; formal same-sign/overlapping-CI comparison is Phase 4.
 - 2026-12-22: four R4 target and embargo trials completed (N = 14). Mean split weekly IC: target F0 +0.012217, F1 +0.005888; embargo60 F0 +0.001653, F1 -0.004888. Each had 28 FINISHED children and parent mean equaled child mean to floating-point precision; 300 trees were selected in 23, 20, 26 and 20 splits respectively. All used commit `9a2df290568cb52c71c7d0e7895f0ffc6fe8cd0a`, `counts_toward_N=true`, `git_dirty=false`, and panel hash `22c1c0f1...`. Target splits hash starts `b53636f3`; embargo splits hash is `69eec147bb8d5fdd5010cf1c16d0197d0d2395948c43ff6e15adfa1e4c859420`. Parent IDs and full details are in `docs/DECISIONS.md`. Descriptive only; formal comparison remains for Phase 4.
+- 2026-12-27: three R4 trials completed (N = 17). Mean split weekly IC and positive splits: `no_meta` F0 +0.006812 (17/28), F1 -0.003433 (12/28); `nvda_gap` F1 -0.002771 (12/28). The 300-tree grid edge was selected in 26, 22 and 21 splits respectively. Each parent FINISHED with 28 FINISHED children, `counts_toward_N=true`, `git_dirty=false`, and a parent mean equal to the child mean to floating-point precision; splits hash begins `b53636f3`. The `no_meta` runs used commit `059edbf`; `nvda_gap` used `53aa136`, with `allow_nan_sentiment=True` and 232 NVDA model rows masked. The first `nvda_gap` attempt was rejected by the validator before training; no run was recorded. Commit `53aa136` fixed the runner opt-in without changing the registered mask. Parent IDs and panel hashes are in `docs/DECISIONS.md`. Descriptive only; formal comparison remains for Phase 4.
 - Low power (short, regime-specific sample): a null H1 is plausible and is reported as a finding. Simulated minimum detectable IC gain at 80% power: about 0.015-0.032.
 - FinBERT validation macro F1 0.516 is below the ~0.65 target; the finbert-tone run (R4) helps separate weak sentiment from weak signal.
 - Phase 3 report: d_unrate_21 clips on about 125 dates when 2020 is held out (21 when in training); read H2 with this in mind. MLflow prints a harmless SQLAlchemy deprecation warning.
